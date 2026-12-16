@@ -195,3 +195,105 @@ dl.data dd.tw{color:#c9bcff}
     <label class="ctl"><span>Wavelength λ <output id="sOl"></output></span><input type="range" id="sL" min="400" max="700" step="5" value="550"></label>
    </div>
    <div class="panel">
+    <h2>Slits</h2>
+    <label class="ctl"><span>Number of slits N <output id="sOn"></output></span><input type="range" id="sN" min="1" max="5" step="1" value="2"></label>
+    <label class="ctl"><span>Separation d <output id="sOd"></output></span><input type="range" id="sD" min="5" max="100" step="1" value="40"></label>
+    <label class="ctl"><span>Slit width a <output id="sOa"></output></span><input type="range" id="sA" min="2" max="30" step="1" value="8"></label>
+    <label class="ctl"><span>Screen distance D <output id="sOs"></output></span><input type="range" id="sS" min="0.2" max="3" step="0.1" value="1"></label>
+    <button class="btn" id="sDet" aria-pressed="false" style="width:100%">Which-path detector: off</button>
+   </div>
+   <div class="panel">
+    <h2>Particles</h2>
+    <div class="row"><button class="btn pri" id="sPlay" style="flex:1">▶ Play</button><button class="btn" id="sClr" style="flex:1">✕ Clear</button></div>
+    <label class="ctl" style="margin-top:8px"><span>Speed <output id="sOv"></output></span><input type="range" id="sV" min="1" max="200" step="1" value="20"></label>
+   </div>
+  </div>
+  <div class="stage panel">
+   <div class="cv" style="height:clamp(200px,34vh,340px)"><canvas id="cvW" role="img" aria-label="Top view of circular wavefronts spreading from the slits"></canvas></div>
+   <div class="cv" style="height:clamp(220px,34vh,340px);margin-top:12px"><canvas id="cvI" role="img" aria-label="Intensity across the screen and the particles landing on it"></canvas></div>
+   <div class="chips"><span class="chip n" id="sCnt">Particles: 0</span><span class="chip t" id="sMode">Interference</span></div>
+   <div class="formula">I(θ) = <b>sinc²(πa sinθ/λ)</b> × [sin(Nπd sinθ/λ) / (N sin(πd sinθ/λ))]²</div>
+  </div>
+  <div class="side">
+   <div class="panel"><h2>Learning tip</h2><p class="tip" id="sTip"></p></div>
+   <div class="panel"><h2>Physics Data</h2><dl class="data" id="sPd"></dl><p style="margin:10px 0 0;font-size:12px;color:var(--dim)">Small-angle values. The dashed curve is the single-slit envelope.</p></div>
+  </div>
+ </div>
+</section>
+<section class="mod" id="mod-states" role="tabpanel" aria-label="States">
+ <div class="lab">
+  <div class="ctrl">
+   <div class="panel">
+    <h2>Potential</h2>
+    <label class="ctl"><span>Potential</span><select id="stPot"><option value="well">Infinite well</option><option value="osc">Harmonic oscillator</option></select></label>
+    <div class="row"><button class="btn on" id="stM1" aria-pressed="true" style="flex:1">Single state</button><button class="btn" id="stM2" aria-pressed="false" style="flex:1">Superposition</button></div>
+   </div>
+   <div class="panel" id="stSingle">
+    <h2>State</h2>
+    <label class="ctl"><span>Quantum number n <output id="stOn"></output></span><input type="range" id="stN" min="1" max="8" step="1" value="1"></label>
+   </div>
+   <div class="panel" id="stSup" hidden>
+    <h2>Superposition</h2>
+    <label class="ctl"><span>State A</span><select id="stS0"></select></label>
+    <label class="ctl"><span>Amplitude A <output id="stOa0"></output></span><input type="range" id="stA0" min="0" max="1" step="0.01" value="1"></label>
+    <label class="ctl"><span>State B</span><select id="stS1"></select></label>
+    <label class="ctl"><span>Amplitude B <output id="stOa1"></output></span><input type="range" id="stA1" min="0" max="1" step="0.01" value="1"></label>
+    <label class="ctl"><span>State C</span><select id="stS2"></select></label>
+    <label class="ctl"><span>Amplitude C <output id="stOa2"></output></span><input type="range" id="stA2" min="0" max="1" step="0.01" value="0"></label>
+   </div>
+   <div class="panel">
+    <h2>Time</h2>
+    <div class="row"><button class="btn pri" id="stPlay" style="flex:1">▶ Play</button><button class="btn" id="stRst" style="flex:1">↺ t = 0</button></div>
+    <label class="ctl" style="margin-top:8px"><span>Speed <output id="stOsp"></output></span><input type="range" id="stSp" min="0.1" max="3" step="0.1" value="0.5"></label>
+   </div>
+  </div>
+  <div class="stage panel">
+   <div class="cv"><canvas id="stCv" role="img" aria-label="Wavefunction, probability density and energy-level ladder"></canvas></div>
+   <div class="cv" style="height:clamp(110px,16vh,160px);margin-top:12px"><canvas id="stCx" role="img" aria-label="Expectation value of position over time"></canvas></div>
+   <div class="chips"><span class="chip n" id="stT">t = 0.00</span><span class="chip t" id="stMode">Stationary state</span></div>
+   <div class="formula" id="stF"></div>
+  </div>
+  <div class="side">
+   <div class="panel"><h2>Learning tip</h2><p class="tip" id="stTip"></p></div>
+   <div class="panel"><h2>Physics Data</h2><dl class="data" id="stPd"></dl><p style="margin:10px 0 0;font-size:12px;color:var(--dim)">Well: L = 1, energies in E₁ = π²ħ²/2mL². Oscillator: x in √(ħ/mω), energies in ħω.</p></div>
+  </div>
+ </div>
+</section>
+<section class="mod" id="mod-measure" role="tabpanel" aria-label="Measure">
+ <div class="lab">
+  <div class="ctrl">
+   <div class="panel">
+    <h2>State</h2>
+    <p class="tip" id="meSrc"></p>
+   </div>
+   <div class="panel">
+    <h2>Measure position</h2>
+    <div class="presets"><button class="btn pri" id="me1">Measure ×1</button><button class="btn" id="me100">Measure ×100</button><button class="btn" id="me1000">Measure ×1000</button><button class="btn" id="meRst">↺ Reset</button></div>
+    <p style="margin:10px 0 0;font-size:13px;color:var(--dim)">Measuring collapses the state near the measured position — repeat on fresh copies to see the distribution.</p>
+   </div>
+  </div>
+  <div class="stage panel">
+   <div class="cv"><canvas id="meCv" role="img" aria-label="Histogram of measured positions against the theoretical probability density"></canvas></div>
+   <div class="chips"><span class="chip n" id="meN">N = 0</span><span class="chip t" id="meLast">Last: —</span></div>
+   <div class="formula">P(a &lt; x &lt; b) = <b>∫ₐᵇ |Ψ(x)|² dx</b>  ·  sample x = F⁻¹(u), u ~ U(0, 1), F = cumulative |Ψ|²</div>
+  </div>
+  <div class="side">
+   <div class="panel"><h2>Learning tip</h2><p class="tip" id="meTip"></p></div>
+   <div class="panel"><h2>Physics Data</h2><dl class="data" id="mePd"></dl><p style="margin:10px 0 0;font-size:12px;color:var(--dim)">Bars: 40-bin histogram as a density. Line: |Ψ|² from theory.</p></div>
+  </div>
+ </div>
+</section>
+<section class="mod" id="mod-qubit" role="tabpanel" aria-label="Qubit"><div class="panel placeholder">Loading module…</div></section>
+<section class="mod" id="mod-entangle" role="tabpanel" aria-label="Entangle"><div class="panel placeholder">Loading module…</div></section>
+<section class="mod" id="mod-learn" role="tabpanel" aria-label="Learn">
+ <div class="learnbar"><p id="lStat">Concept notes load live from Wikipedia.</p><button class="btn" id="lRe">↻ Refresh</button></div>
+ <div class="cards" id="cards"></div>
+</section>
+</main>
+<footer>Quantum Playground · Simulations run in your browser · Concept notes: <a href="https://en.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a></footer>
+</div>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var App={active:"tunnel",hooks:{}};
+window.QP=App;
