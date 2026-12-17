@@ -500,3 +500,101 @@ try{(function(){
  App.hooks.tunnel=function(tab){if(tab==="tunnel"){resize();resizeSp();if(playing)loop()}};
  reset();resize();
 })()}catch(e){console.error("Tunnelling module failed",e);$("mod-tunnel").textContent="Tunnelling module could not start in this browser."}
+
+/* ---------- Learn ---------- */
+try{(function(){
+ var T=[["Wave_function","A wave function ψ describes the quantum state of a system; |ψ|² gives the probability density of finding a particle."],
+ ["Schrödinger_equation","The Schrödinger equation governs how a wave function evolves in time under a given potential."],
+ ["Quantum_tunnelling","Quantum tunnelling lets a particle cross a barrier higher than its energy, with a probability that falls exponentially with width."],
+ ["Double-slit_experiment","Single particles passing two slits build up an interference pattern, showing wave-like behaviour."],
+ ["Particle_in_a_box","A particle confined to a box can only take discrete energies, the simplest example of quantisation."],
+ ["Quantum_harmonic_oscillator","The quantum harmonic oscillator has equally spaced energy levels and a non-zero ground-state energy."],
+ ["Wave–particle_duality","Quantum objects show both wave and particle properties depending on how they are observed."],
+ ["Uncertainty_principle","Position and momentum cannot both be known exactly: Δx·Δp ≥ ħ/2."],
+ ["Quantum_superposition","A quantum system can exist in a combination of states until it is measured."],
+ ["Bloch_sphere","The Bloch sphere maps every pure state of a qubit to a point on the surface of a unit sphere."],
+ ["Wave_function_collapse","On measurement, a superposition appears to reduce to a single outcome with probability given by the Born rule."],
+ ["Quantum_entanglement","Entangled particles share one quantum state, so measurements on them are correlated however far apart they are."],
+ ["Bell's_theorem","Bell's theorem proves that no local hidden-variable theory can reproduce every prediction of quantum mechanics."],
+ ["CHSH_inequality","The CHSH inequality bounds a sum of four correlations at 2 for any local theory; quantum mechanics reaches 2√2."]];
+ var grid=$("cards"),cards=[],busy=false;
+ function wiki(t){return "https://en.wikipedia.org/wiki/"+encodeURIComponent(t)}
+ T.forEach(function(it){
+  var c=document.createElement("article");c.className="panel card";
+  var img=null;
+  var h=document.createElement("h3");h.textContent=it[0].replace(/_/g," ");
+  var p=document.createElement("p");p.textContent=it[1];
+  var st=document.createElement("span");st.className="st";st.textContent="Built-in note";
+  var row=document.createElement("div");row.className="row";
+  var a=document.createElement("a");a.className="btn pri";a.href=wiki(it[0]);a.target="_blank";a.rel="noopener";a.textContent="Read more";
+  var cp=document.createElement("button");cp.className="btn";cp.textContent="Copy link";
+  cp.addEventListener("click",function(){copy(a.href,cp)});
+  row.appendChild(a);row.appendChild(cp);
+  [h,p,st,row].forEach(function(n){c.appendChild(n)});grid.appendChild(c);
+  cards.push({t:it[0],fb:it[1],img:img,el:c,h:h,p:p,st:st,a:a});
+ });
+ function copy(txt,btn){
+  function ok(){btn.textContent="Copied ✓";setTimeout(function(){btn.textContent="Copy link"},1500)}
+  function legacy(){var ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(e){btn.textContent="Copy failed"}document.body.removeChild(ta)}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,legacy);else legacy();
+ }
+ function load1(c){
+  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){ctl&&ctl.abort()},8000);
+  c.st.textContent="Loading…";
+  return fetch("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(c.t),{signal:ctl?ctl.signal:undefined,headers:{Accept:"application/json"}})
+   .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
+   .then(function(d){
+    if(d.title)c.h.textContent=d.title;
+    if(d.extract){var s=d.extract;c.p.textContent=s.length>320?s.slice(0,317).replace(/\s+\S*$/,"")+"…":s}
+    if(d.content_urls&&d.content_urls.desktop&&d.content_urls.desktop.page)c.a.href=d.content_urls.desktop.page;
+    if(d.thumbnail&&d.thumbnail.source&&!c.img){var im=document.createElement("img");im.className="th";im.alt=(d.title||c.t)+" illustration";im.onerror=function(){im.remove();c.img=null};im.src=d.thumbnail.source;c.img=im;c.el.insertBefore(im,c.el.firstChild)}
+    c.st.textContent="Live from Wikipedia";return true})
+   .catch(function(){c.p.textContent=c.fb;c.st.textContent="Offline note";return false})
+   .then(function(v){clearTimeout(tm);return v});
+ }
+ function loadAll(){
+  if(busy)return;busy=true;$("lStat").textContent="Loading concept notes…";
+  Promise.all(cards.map(load1)).then(function(r){busy=false;var n=r.filter(Boolean).length;
+   $("lStat").textContent=n?n+" of "+cards.length+" notes loaded live from Wikipedia.":"Offline: showing built-in notes."});
+ }
+ $("lRe").addEventListener("click",loadAll);
+ App.hooks.learn=function(tab){if(tab==="learn")loadAll()};
+ document.addEventListener("visibilitychange",function(){if(!document.hidden&&App.active==="learn")loadAll()});
+})()}catch(e){console.error("Learn module failed",e)}
+
+var start=(location.hash||"").slice(1);
+show(document.getElementById("mod-"+start)?start:"tunnel");
+})();
+</script>
+<script>
+/* ---------- Double Slit ---------- */
+(function(){
+var $=function(id){return document.getElementById(id)},App=window.QP||{active:"slit",hooks:{}};
+try{
+ var P={l:550,N:2,d:40,a:8,D:1,sp:20},det=false,playing=false,t=0,raf=0,count=0,hits=[],MAXH=40000;
+ var cW=$("cvW"),xW=cW.getContext("2d"),cI=$("cvI"),xI=cI.getContext("2d"),Ww=0,Hw=0,Wi=0,Hi=0,dpr=1;
+ var off=document.createElement("canvas"),ox=off.getContext("2d"),lw=200,lh=100,img=null;
+ var dc=document.createElement("canvas"),dx=dc.getContext("2d");
+ function wl(l){var r=0,g=0,b=0;
+  if(l<440){r=(440-l)/40;b=1}else if(l<490){g=(l-440)/50;b=1}else if(l<510){g=1;b=(510-l)/20}else if(l<580){r=(l-510)/70;g=1}else if(l<645){r=1;g=(645-l)/65}else r=1;
+  var f=l<420?.3+.7*(l-380)/40:l>680?.3+.7*(780-l)/100:1;
+  return [Math.round(255*Math.min(1,r*f+.08)),Math.round(255*Math.min(1,g*f+.08)),Math.round(255*Math.min(1,b*f+.08))]}
+ function css(c,a){return "rgba("+c[0]+","+c[1]+","+c[2]+","+a+")"}
+ function env(th){var b=Math.PI*P.a*1000*Math.sin(th)/P.l;return Math.abs(b)<1e-9?1:Math.pow(Math.sin(b)/b,2)}
+ function multi(th){if(det||P.N===1)return 1;var g=Math.PI*P.d*1000*Math.sin(th)/P.l,s=Math.sin(g);
+  if(Math.abs(s)<1e-7)return 1;var v=Math.sin(P.N*g)/(P.N*s);return v*v}
+ function I(th){return env(th)*multi(th)}
+ function thMax(){return Math.min(1.2,2.5*P.l/(P.a*1000))}
+ function Ymm(){return P.D*Math.tan(thMax())*1000}
+ function fmt(v,u){return (v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2))+" "+u}
+
+ function resize(){
+  dpr=window.devicePixelRatio||1;
+  Ww=cW.clientWidth;Hw=cW.clientHeight;Wi=cI.clientWidth;Hi=cI.clientHeight;
+  if(!Ww||!Wi)return;
+  cW.width=Math.round(Ww*dpr);cW.height=Math.round(Hw*dpr);xW.setTransform(dpr,0,0,dpr,0,0);
+  cI.width=Math.round(Wi*dpr);cI.height=Math.round(Hi*dpr);xI.setTransform(dpr,0,0,dpr,0,0);
+  lw=200;lh=Math.max(60,Math.min(200,Math.round(lw*Hw/Ww)));off.width=lw;off.height=lh;img=ox.createImageData(lw,lh);
+  dc.width=Math.round(Wi*dpr);dc.height=Math.round(strip().h*dpr);redrawDots();draw();
+ }
+ function strip(){var y=Math.round(Hi*.7);return {y:y,h:Math.max(20,Hi-y-22)}}
