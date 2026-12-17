@@ -297,3 +297,99 @@ dl.data dd.tw{color:#c9bcff}
 var $=function(id){return document.getElementById(id)};
 var App={active:"tunnel",hooks:{}};
 window.QP=App;
+
+/* ---------- Tabs ---------- */
+function show(tab){
+ App.active=tab;
+ document.querySelectorAll(".tabs button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.tab===tab?"true":"false")});
+ document.querySelectorAll("section.mod").forEach(function(s){s.classList.toggle("on",s.id==="mod-"+tab)});
+ for(var k in App.hooks){try{App.hooks[k](tab)}catch(e){console.error(e)}}
+ if(location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);
+}
+document.querySelectorAll(".tabs button").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.tab)})});
+App.show=show;
+
+/* ---------- Tunnelling ---------- */
+try{(function(){
+ var N=800,XA=-80,XB=80,dx=(XB-XA)/(N-1),dt=0.05,X0=-40;
+ var x=new Float64Array(N),V=new Float64Array(N),re=new Float64Array(N),im=new Float64Array(N);
+ var cpr=new Float64Array(N),cpi=new Float64Array(N),ivr=new Float64Array(N),ivi=new Float64Array(N),dr=new Float64Array(N),di=new Float64Array(N);
+ for(var j=0;j<N;j++)x[j]=XA+j*dx;
+ var a=dt/(4*dx*dx),h=dt/2;
+ var P={E:1,s:5,V0:1.5,L:1.5,g:0,shape:"bar",sp:8},view="den",grid=true,playing=false,t=0,raf=0,peak=1,edgeL=0,edgeR=0,stats={R:0,T:0,n:1,xm:0};
+ var cv=$("cvT"),ctx=cv.getContext("2d"),W=0,H=0;
+
+ function buildV(){
+  var r=P.g*P.L/2;
+  edgeL=P.shape==="step"?0:-P.L/2-r; edgeR=P.shape==="step"?0:P.L/2+r;
+  for(var j=0;j<N;j++){var X=x[j],v=0;
+   if(P.shape==="step"){v=X>=0?P.V0:0}
+   else{var ax=Math.abs(X);if(ax<=P.L/2)v=P.V0;else if(r>0&&ax<P.L/2+r)v=P.V0*(1-(ax-P.L/2)/r)}
+   V[j]=v}
+  // CN left matrix: diag (1, h(1/dx²+V)), off-diag (0,-a); precompute Thomas factors
+  var pr=0,pi=0;
+  for(j=0;j<N;j++){
+   var Dr=1,Di=h*(1/(dx*dx)+V[j]);
+   if(j>0){Dr=1-a*pi;Di=Di+a*pr}
+   var m=Dr*Dr+Di*Di;ivr[j]=Dr/m;ivi[j]=-Di/m;
+   pr=a*ivi[j];pi=-a*ivr[j];cpr[j]=pr;cpi[j]=pi}
+ }
+ function initPsi(){
+  var k=Math.sqrt(2*P.E),s=P.s,sum=0;
+  for(var j=0;j<N;j++){var d=x[j]-X0,amp=Math.exp(-d*d/(4*s*s));re[j]=amp*Math.cos(k*x[j]);im[j]=amp*Math.sin(k*x[j]);sum+=amp*amp}
+  var nf=1/Math.sqrt(sum*dx),mx=0;
+  for(j=0;j<N;j++){re[j]*=nf;im[j]*=nf;var p=re[j]*re[j]+im[j]*im[j];if(p>mx)mx=p}
+  peak=mx*1.15;t=0;measure();
+ }
+ function step(){
+  var prR=0,prI=0;
+  for(var j=0;j<N;j++){
+   var bI=h*(1/(dx*dx)+V[j]),sr=(j>0?re[j-1]:0)+(j<N-1?re[j+1]:0),si=(j>0?im[j-1]:0)+(j<N-1?im[j+1]:0);
+   var rr=re[j]+bI*im[j]-a*si,ri=im[j]-bI*re[j]+a*sr;
+   if(j>0){rr-=a*prI;ri+=a*prR}
+   prR=rr*ivr[j]-ri*ivi[j];prI=rr*ivi[j]+ri*ivr[j];dr[j]=prR;di[j]=prI}
+  re[N-1]=dr[N-1];im[N-1]=di[N-1];
+  for(j=N-2;j>=0;j--){var nr=re[j+1],ni=im[j+1];re[j]=dr[j]-(cpr[j]*nr-cpi[j]*ni);im[j]=di[j]-(cpr[j]*ni+cpi[j]*nr)}
+  t+=dt;
+ }
+ function measure(){
+  var R=0,T=0,n=0,xm=0;
+  for(var j=0;j<N;j++){var p=(re[j]*re[j]+im[j]*im[j])*dx;n+=p;xm+=p*x[j];if(x[j]<edgeL)R+=p;else if(x[j]>edgeR)T+=p}
+  stats={R:R,T:T,n:n,xm:xm/n};
+ }
+ function analytic(Ein){
+  var E=Ein==null?P.E:Ein,V0=P.V0,L=P.L,k=Math.sqrt(2*E);
+  if(V0<=0)return 1;
+  if(P.shape==="step"){if(E<=V0)return 0;var q=Math.sqrt(2*(E-V0));return 4*k*q/((k+q)*(k+q))}
+  if(Math.abs(E-V0)<1e-9)return 1/(1+V0*L*L/2);
+  if(E<V0){var kp=Math.sqrt(2*(V0-E)),sh=Math.sinh(kp*L);return 1/(1+V0*V0*sh*sh/(4*E*(V0-E)))}
+  var q2=Math.sqrt(2*(E-V0)),sn=Math.sin(q2*L);return 1/(1+V0*V0*sn*sn/(4*E*(E-V0)));
+ }
+ function kappa(){return P.E<P.V0?Math.sqrt(2*(P.V0-P.E)):0}
+ function pct(v){return (v*100).toFixed(1)+"%"}
+ function f(v,d){return isFinite(v)?v.toFixed(d==null?3:d):"—"}
+
+ function resize(){
+  var dpr=window.devicePixelRatio||1,r=cv.getBoundingClientRect();
+  W=r.width;H=r.height;cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw();
+ }
+ function draw(){
+  if(!W)return;
+  ctx.clearRect(0,0,W,H);
+  var top=16,bot=H-22,ph=bot-top,sx=function(X){return (X-XA)/(XB-XA)*W};
+  if(grid){ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=1;ctx.beginPath();
+   for(var gx=-80;gx<=80;gx+=10){var px=Math.round(sx(gx))+.5;ctx.moveTo(px,top);ctx.lineTo(px,bot)}
+   for(var gy=0;gy<=4;gy++){var py=Math.round(top+ph*gy/4)+.5;ctx.moveTo(0,py);ctx.lineTo(W,py)}ctx.stroke();
+   ctx.fillStyle="rgba(200,200,230,.5)";ctx.font="11px ui-monospace,monospace";ctx.textAlign="center";
+   for(gx=-80;gx<=80;gx+=20)ctx.fillText(gx,Math.min(W-12,Math.max(12,sx(gx))),H-6)}
+  // potential (energy axis)
+  var es=Math.max(P.V0,P.E,0.5)*1.35;
+  ctx.fillStyle="rgba(124,92,255,.28)";ctx.strokeStyle="rgba(160,135,255,.9)";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,bot);
+  for(var j=0;j<N;j++)ctx.lineTo(sx(x[j]),bot-V[j]/es*ph);
+  ctx.lineTo(W,bot);ctx.closePath();ctx.fill();
+  ctx.beginPath();for(j=0;j<N;j++){var yy=bot-V[j]/es*ph;j?ctx.lineTo(sx(x[j]),yy):ctx.moveTo(sx(x[j]),yy)}ctx.stroke();
+  // energy line
+  var ey=bot-P.E/es*ph;ctx.setLineDash([4,5]);ctx.strokeStyle="rgba(255,220,120,.7)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,ey);ctx.lineTo(W,ey);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="rgba(255,220,120,.85)";ctx.font="11px ui-monospace,monospace";ctx.textAlign="left";ctx.fillText("E = "+P.E.toFixed(2),6,ey-4);
+  if(P.V0>0){ctx.fillStyle="rgba(190,170,255,.9)";ctx.fillText("V₀ = "+P.V0.toFixed(2),Math.min(W-70,sx(edgeR)+6),bot-P.V0/es*ph+12)}
+  var bw=W/N+0.6;
