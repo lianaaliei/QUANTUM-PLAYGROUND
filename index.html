@@ -598,3 +598,95 @@ try{
   dc.width=Math.round(Wi*dpr);dc.height=Math.round(strip().h*dpr);redrawDots();draw();
  }
  function strip(){var y=Math.round(Hi*.7);return {y:y,h:Math.max(20,Hi-y-22)}}
+
+ /* top view */
+ function slitsLow(){var sep=lh*(.04+.18*P.d/100),ys=[];for(var i=0;i<P.N;i++)ys.push(lh/2+(i-(P.N-1)/2)*sep);return ys}
+ function drawW(){
+  if(!img)return;
+  var c=wl(P.l),bx=Math.round(lw*.18),lp=lw*(.025+.025*(P.l-400)/300),k=2*Math.PI/lp,ys=slitsLow(),D=img.data,N=P.N,L=lw*.25;
+  for(var y=0;y<lh;y++)for(var x=0;x<lw;x++){var v;
+   if(x<bx){var cc=Math.cos(k*x-t);v=cc*cc*.8}
+   else{var s=0,q=0;for(var i=0;i<N;i++){var dxx=x-bx,dy=y-ys[i],r=Math.sqrt(dxx*dxx+dy*dy),at=1/Math.sqrt(1+r/L),w=Math.cos(k*r-t)*at;s+=w;q+=w*w}
+    v=det?q/N*1.6:s*s/N*1.2}
+   var b=1-Math.exp(-v*1.6),o=(y*lw+x)*4;D[o]=c[0]*b;D[o+1]=c[1]*b;D[o+2]=c[2]*b;D[o+3]=255}
+  ox.putImageData(img,0,0);
+  xW.imageSmoothingEnabled=true;xW.drawImage(off,0,0,Ww,Hw);
+  var sx=Ww/lw,sy=Hw/lh,gap=Math.max(1.2,.6+P.a/10)*sy,X=bx*sx-3;
+  xW.fillStyle="#2a2a4a";var prev=0;
+  ys.forEach(function(yy){var top=yy*sy-gap;xW.fillRect(X,prev,6,Math.max(0,top-prev));prev=yy*sy+gap});xW.fillRect(X,prev,6,Hw-prev);
+  if(det){xW.fillStyle="#ffcf5a";ys.forEach(function(yy){xW.beginPath();xW.arc(X+14,yy*sy,4,0,7);xW.fill()})}
+  xW.fillStyle="#a3a3c2";xW.font="12px system-ui,sans-serif";xW.fillText("Source",8,18);xW.fillText(det?"Detectors on":"N = "+P.N,X+12,18);
+ }
+
+ /* intensity + screen */
+ function drawI(){
+  if(!Wi)return;
+  var c=wl(P.l),Y=Ymm(),top=16,bot=Math.round(Hi*.7)-18,ph=bot-top,st=strip(),M=10;
+  xI.clearRect(0,0,Wi,Hi);
+  xI.strokeStyle="rgba(255,255,255,.08)";xI.lineWidth=1;xI.beginPath();
+  for(var g=0;g<=4;g++){var gy=top+ph*g/4;xI.moveTo(M,gy);xI.lineTo(Wi-M,gy)}xI.moveTo(Wi/2,top);xI.lineTo(Wi/2,bot);xI.stroke();
+  function curve(f,stroke,dash,fill){xI.beginPath();for(var px=0;px<=Wi-2*M;px++){var u=px/(Wi-2*M)*2-1,th=Math.atan(u*Y/1000/P.D),yy=bot-f(th)*ph;px?xI.lineTo(M+px,yy):xI.moveTo(M+px,yy)}
+   xI.setLineDash(dash);xI.strokeStyle=stroke;xI.lineWidth=1.5;xI.stroke();xI.setLineDash([]);
+   if(fill){xI.lineTo(Wi-M,bot);xI.lineTo(M,bot);xI.closePath();xI.fillStyle=fill;xI.fill()}}
+  if(!det&&P.N>1)curve(env,"rgba(255,255,255,.35)",[4,4]);
+  curve(I,css(c,1),[],css(c,.15));
+  xI.fillStyle="#a3a3c2";xI.font="12px ui-monospace,Menlo,monospace";
+  xI.fillText("I(θ)",M,12);xI.textAlign="center";
+  xI.fillText((-Y).toFixed(1)+" mm",M+34,bot+14);xI.fillText("0",Wi/2,bot+14);xI.fillText(Y.toFixed(1)+" mm",Wi-M-34,bot+14);xI.textAlign="left";
+  xI.fillStyle="#05050f";xI.fillRect(M,st.y,Wi-2*M,st.h);
+  xI.drawImage(dc,M,st.y,Wi-2*M,st.h);
+  xI.strokeStyle="rgba(255,255,255,.15)";xI.strokeRect(M+.5,st.y+.5,Wi-2*M-1,st.h-1);
+  xI.fillStyle="#a3a3c2";xI.fillText("Screen",M,Hi-6);
+ }
+ function dot(h,c){var w=dc.width,hh=dc.height,r=Math.max(1,dpr);dx.fillStyle=c;dx.fillRect((h[0]+1)/2*w-r/2,h[1]*hh-r/2,r,r)}
+ function redrawDots(){dx.clearRect(0,0,dc.width,dc.height);var c=css(wl(P.l),.85);for(var i=0;i<hits.length;i++)dot(hits[i],c)}
+ function emit(){
+  var Y=Ymm(),c=css(wl(P.l),.85),n=P.sp,tries=0;
+  while(n>0&&tries<P.sp*400){tries++;var u=Math.random()*2-1,th=Math.atan(u*Y/1000/P.D);
+   if(Math.random()<I(th)){var h=[u,.04+Math.random()*.92];count++;n--;dot(h,c);if(hits.length<MAXH)hits.push(h)}}
+  $("sCnt").textContent="Particles: "+count.toLocaleString();
+ }
+ function clear(){hits=[];count=0;dx.clearRect(0,0,dc.width,dc.height);$("sCnt").textContent="Particles: 0";data()}
+
+ function data(){
+  var fr=P.l*P.D/P.d,cw=2*P.l*P.D/P.a,rows=[
+   ["λ",P.l+" nm"],["Fringe spacing λD/d",det||P.N===1?"— (no fringes)":fmt(fr,"mm")],["Central max 2λD/a",fmt(cw,"mm")],
+   ["Fringes in central max",det||P.N===1?"—":String(Math.max(1,2*Math.floor(P.d/P.a-1e-9)+1))],["Particle count",count.toLocaleString()],["Mode",det?"Which-path (no interference)":"Interference"]];
+  var dl=$("sPd");dl.innerHTML="";rows.forEach(function(r){var a=document.createElement("dt"),b=document.createElement("dd");a.textContent=r[0];b.textContent=r[1];dl.appendChild(a);dl.appendChild(b)});
+  $("sMode").textContent=det?"Detector on: no interference":"Interference";$("sMode").className="chip "+(det?"r":"t");
+  $("sTip").textContent=det?"Knowing which slit each particle used destroys the fringes: the screen shows only the single-slit envelope.":
+   P.N===1?"One slit gives only diffraction: a central maximum 2λD/a wide. Add a second slit to see fringes.":
+   P.N>2?"More slits sharpen the bright fringes and add N − 2 faint secondary peaks between them, like a grating.":
+   "Each particle lands at one spot, yet together they build the interference pattern. Halve d to double the fringe spacing.";
+ }
+ function sync(){
+  if(P.d<P.a){P.d=P.a;$("sD").value=P.d}
+  $("sOl").textContent=P.l+" nm";$("sOn").textContent=P.N;$("sOd").textContent=P.d+" µm";$("sOa").textContent=P.a+" µm";$("sOs").textContent=P.D.toFixed(1)+" m";$("sOv").textContent=P.sp+"/frame";
+  var c=css(wl(P.l),1);$("sL").style.accentColor=c;
+ }
+ function draw(){drawW();drawI()}
+ function changed(){sync();clear();draw()}
+ [["sL","l"],["sN","N"],["sD","d"],["sA","a"],["sS","D"]].forEach(function(p){$(p[0]).addEventListener("input",function(){P[p[1]]=+this.value;changed()})});
+ $("sV").addEventListener("input",function(){P.sp=+this.value;sync()});
+ $("sDet").addEventListener("click",function(){det=!det;this.classList.toggle("on",det);this.setAttribute("aria-pressed",det);this.textContent="Which-path detector: "+(det?"on":"off");changed()});
+ function setPlay(v){playing=v;$("sPlay").textContent=v?"❚❚ Pause":"▶ Play";data();start()}
+ $("sPlay").addEventListener("click",function(){setPlay(!playing)});
+ $("sClr").addEventListener("click",function(){clear();drawI()});
+
+ function running(){return App.active==="slit"&&!document.hidden}
+ function frame(){raf=0;if(!running())return;t+=.18;if(playing){emit();if(count%50<P.sp)data()}draw();raf=requestAnimationFrame(frame)}
+ function start(){if(!raf&&running())raf=requestAnimationFrame(frame)}
+ document.addEventListener("visibilitychange",function(){if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0}else start()});
+ App.hooks=App.hooks||{};
+ App.hooks.slit=function(tab){if(tab==="slit"){resize();start()}else if(raf){cancelAnimationFrame(raf);raf=0}};
+ if(window.ResizeObserver){new ResizeObserver(function(){if(App.active==="slit")resize()}).observe(cI)}else window.addEventListener("resize",resize);
+ sync();data();
+ if(App.active==="slit"){resize();start()}
+}catch(e){console.error("Double slit module failed",e);var m=$("mod-slit");if(m)m.textContent="Double slit module could not start in this browser."}
+})();
+</script>
+<script>
+/* ---------- States ---------- */
+(function(){
+var $=function(id){return document.getElementById(id)},App=window.QP||{active:"states",hooks:{}};
+try{
