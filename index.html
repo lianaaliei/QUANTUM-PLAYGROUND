@@ -393,3 +393,110 @@ try{(function(){
   ctx.fillStyle="rgba(255,220,120,.85)";ctx.font="11px ui-monospace,monospace";ctx.textAlign="left";ctx.fillText("E = "+P.E.toFixed(2),6,ey-4);
   if(P.V0>0){ctx.fillStyle="rgba(190,170,255,.9)";ctx.fillText("V₀ = "+P.V0.toFixed(2),Math.min(W-70,sx(edgeR)+6),bot-P.V0/es*ph+12)}
   var bw=W/N+0.6;
+  if(view==="den"){
+   for(j=0;j<N;j++){var p=re[j]*re[j]+im[j]*im[j];if(p<peak*0.002)continue;
+    var hgt=Math.min(1,p/peak)*ph,hue=(Math.atan2(im[j],re[j])*180/Math.PI+360)%360;
+    ctx.fillStyle="hsl("+hue+",95%,62%)";ctx.fillRect(sx(x[j]),bot-hgt,bw,hgt)}
+  }else{
+   var mid=top+ph/2,amp=ph/2/Math.sqrt(peak);
+   ctx.strokeStyle="rgba(255,255,255,.15)";ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(W,mid);ctx.stroke();
+   [[re,"#36c5ff"],[im,"#ff6bd6"]].forEach(function(s){ctx.strokeStyle=s[1];ctx.lineWidth=1.5;ctx.beginPath();
+    for(var j=0;j<N;j++){var y=mid-s[0][j]*amp;j?ctx.lineTo(sx(x[j]),y):ctx.moveTo(sx(x[j]),y)}ctx.stroke()});
+   ctx.font="11px ui-monospace,monospace";ctx.textAlign="right";ctx.fillStyle="#36c5ff";ctx.fillText("Re ψ",W-50,top+10);ctx.fillStyle="#ff6bd6";ctx.fillText("Im ψ",W-8,top+10);
+  }
+  var fa=flashAt?(performance.now()-flashAt)/450:1;
+  if(fa<1){var fx0=sx(X0),fy=top+ph*.55,fr=20+fa*70,g=ctx.createRadialGradient(fx0,fy,0,fx0,fy,fr);
+   g.addColorStop(0,"rgba(255,255,255,"+(0.85*(1-fa))+")");g.addColorStop(.35,"rgba(160,135,255,"+(0.6*(1-fa))+")");g.addColorStop(1,"rgba(124,92,255,0)");
+   ctx.fillStyle=g;ctx.fillRect(fx0-fr,fy-fr,fr*2,fr*2)}else flashAt=0;
+ }
+ /* T(E) spectrum */
+ var sc=$("cvSp"),sctx=sc.getContext("2d"),SW=0,SH=0,logY=false,flashAt=0;
+ function resizeSp(){var dpr=window.devicePixelRatio||1,r=sc.getBoundingClientRect();SW=r.width;SH=r.height;if(!SW)return;sc.width=Math.round(SW*dpr);sc.height=Math.round(SH*dpr);sctx.setTransform(dpr,0,0,dpr,0,0);drawSp()}
+ function drawSp(){
+  if(!SW)return;
+  var c=sctx,l=34,r=10,tp=10,bt=SH-22,pw=SW-l-r,phh=bt-tp,FL=1e-6;
+  c.clearRect(0,0,SW,SH);c.font="11px ui-monospace,monospace";
+  function yv(T){if(logY){var v=Math.log10(Math.max(FL,T));return bt-(v+6)/6*phh}return bt-T*phh}
+  function xv(u){return l+u/3*pw}
+  c.strokeStyle="rgba(255,255,255,.07)";c.lineWidth=1;c.beginPath();
+  var ticks=logY?[1,1e-2,1e-4,1e-6]:[0,.25,.5,.75,1];
+  ticks.forEach(function(T){var y=Math.round(yv(T))+.5;c.moveTo(l,y);c.lineTo(SW-r,y)});
+  for(var u=0;u<=3;u++){var xx=Math.round(xv(u))+.5;c.moveTo(xx,tp);c.lineTo(xx,bt)}c.stroke();
+  c.fillStyle="rgba(200,200,230,.55)";c.textAlign="right";
+  ticks.forEach(function(T){c.fillText(logY?"1e"+Math.round(Math.log10(T)):T.toFixed(2).replace(/0$/,""),l-4,yv(T)+4)});
+  c.textAlign="center";for(u=0;u<=3;u++)c.fillText(u,xv(u),SH-6);c.textAlign="right";c.fillText("E/V₀",SW-r,SH-6);
+  if(P.V0<=0){c.fillStyle="rgba(200,200,230,.8)";c.textAlign="center";c.fillText("No barrier: T = 1 at every E",l+pw/2,tp+phh/2);return}
+  // E = V0 guide
+  c.setLineDash([3,4]);c.strokeStyle="rgba(190,170,255,.45)";c.beginPath();c.moveTo(xv(1),tp);c.lineTo(xv(1),bt);c.stroke();c.setLineDash([]);
+  c.strokeStyle="#3ddc97";c.lineWidth=1.6;c.beginPath();
+  for(var i=0;i<=300;i++){var uu=Math.max(.004,3*i/300),T=analytic(uu*P.V0),y=yv(isFinite(T)?T:0);i?c.lineTo(xv(uu),y):c.moveTo(xv(uu),y)}c.stroke();
+  var ue=P.E/P.V0;
+  if(ue<=3){var mx=xv(ue),Ta=analytic();
+   c.strokeStyle="rgba(255,220,120,.8)";c.lineWidth=1;c.beginPath();c.moveTo(mx,tp);c.lineTo(mx,bt);c.stroke();
+   c.fillStyle="rgba(255,220,120,1)";c.beginPath();c.arc(mx,yv(Ta),3.5,0,7);c.fill();
+   if(stats.T>0||t>0){c.fillStyle="#fff";c.strokeStyle="#7c5cff";c.lineWidth=2;c.beginPath();c.arc(mx,yv(stats.T),4.5,0,7);c.fill();c.stroke()}
+   c.textAlign=mx>SW-90?"right":"left";c.fillStyle="rgba(255,220,120,.9)";c.fillText("E/V₀ = "+ue.toFixed(2),mx+(mx>SW-90?-6:6),tp+10);
+  }else{c.textAlign="right";c.fillStyle="rgba(255,220,120,.9)";c.fillText("E/V₀ = "+ue.toFixed(2)+" →",SW-r,tp+10)}
+  c.textAlign="left";c.fillStyle="#3ddc97";c.fillText("exact"+(P.g>0&&P.shape==="bar"?" (sharp edges)":""),l+6,tp+10);
+  c.fillStyle="#fff";c.fillText("● simulated",l+6,tp+24);
+ }
+ function setLog(v){logY=v;$("spLin").classList.toggle("on",!v);$("spLog").classList.toggle("on",v);$("spLin").setAttribute("aria-pressed",!v);$("spLog").setAttribute("aria-pressed",v);drawSp()}
+ $("spLin").addEventListener("click",function(){setLog(false)});$("spLog").addEventListener("click",function(){setLog(true)});
+ if(window.ResizeObserver)new ResizeObserver(resizeSp).observe(sc);else window.addEventListener("resize",resizeSp);
+ function readouts(){
+  var Ta=analytic(),k=kappa();
+  $("cR").textContent="Reflected: "+pct(stats.R);$("cT").textContent="Transmitted: "+pct(stats.T);$("cTime").textContent="t = "+t.toFixed(1);
+  var rows=[["E",f(P.E,2)],["V₀",f(P.V0,2)],["L",P.shape==="step"?"∞ (step)":f(P.L,2)],["κ",P.E<P.V0?f(k):"— (E ≥ V₀)"],["T analytic",pct(Ta)],["T simulated",pct(stats.T)],["R",pct(stats.R)],["norm",f(stats.n,4)],["⟨x⟩",f(stats.xm,2)]];
+  var pd=$("pd");pd.textContent="";rows.forEach(function(r){var dt_=document.createElement("dt"),dd=document.createElement("dd");dt_.textContent=r[0];dd.textContent=r[1];pd.appendChild(dt_);pd.appendChild(dd)});
+  drawSp();
+ }
+ function formula(){
+  var k=kappa(),Ta=analytic(),est=P.E<P.V0&&P.shape==="bar"?Math.exp(-2*k*P.L):NaN,el=$("fx");el.textContent="";
+  var lines=[["Thick-barrier estimate: ","T ≈ e^(−2κL),  κ = √(2m(V₀−E))/ħ"],
+   ["Exact, E < V₀: ","T = [1 + V₀² sinh²(κL) / (4E(V₀−E))]⁻¹"],
+   ["Exact, E > V₀: ","T = [1 + V₀² sin²(qL) / (4E(E−V₀))]⁻¹,  q = √(2m(E−V₀))/ħ"],
+   ["Now: ",(P.shape==="step"?"step, T = 4kq/(k+q)² = ":"T(E) = ")+pct(Ta)+(isFinite(est)?"  ·  e^(−2κL) = "+pct(est):"")+(P.g>0&&P.shape==="bar"?"  (exact for ramp 0 only)":"")]];
+  lines.forEach(function(l,i){var d=document.createElement("div"),b=document.createElement("b");b.textContent=l[0];d.appendChild(b);d.appendChild(document.createTextNode(l[1]));el.appendChild(d)});
+ }
+ function tip(){
+  var s,k=kappa(),kl=k*P.L;
+  if(P.V0===0)s="No barrier: the packet just travels and slowly spreads out. Dispersion makes narrow packets spread faster.";
+  else if(P.shape==="step")s=P.E<P.V0?"Below the step everything reflects, but ψ still leaks a short evanescent tail into the forbidden region.":"Above the step some of the wave still reflects. Classically nothing would bounce back.";
+  else if(P.E>=P.V0)s="E is above the barrier, yet part of the packet reflects. At special widths (qL = nπ) the barrier becomes transparent: resonance.";
+  else if(kl<1)s="κL < 1: the barrier is thin or low, so a large share tunnels. Try widening it and watch T collapse.";
+  else if(kl>4)s="κL > 4: T falls exponentially with width, so almost nothing tunnels. Lower V₀ or raise E to bring it back.";
+  else s="Tunnelling regime: E < V₀, yet some probability appears on the far side. Each extra unit of L multiplies T by roughly e^(−2κ).";
+  if(P.s<3)s+=" A narrow packet has a wide spread of energies, so the simulated T drifts from T(E).";
+  if(P.g>0&&P.shape==="bar")s+=" Ramped edges soften reflection compared with a sharp wall.";
+  $("tip").textContent=s;
+ }
+ function sync(){
+  $("oE").textContent=P.E.toFixed(2);$("oS").textContent=P.s.toFixed(2);$("oV").textContent=P.V0.toFixed(2);$("oL").textContent=P.L.toFixed(1);$("oG").textContent=P.g.toFixed(2);$("oSp").textContent=P.sp+"×";
+  $("iE").value=P.E;$("iS").value=P.s;$("iV").value=P.V0;$("iL").value=P.L;$("iG").value=P.g;$("iSp").value=P.sp;$("iShape").value=P.shape;
+  $("iL").disabled=$("iG").disabled=P.shape==="step";
+ }
+ function reset(){buildV();initPsi();sync();formula();tip();readouts();draw()}
+ function setPlay(on){playing=on;$("bPlay").textContent=on?"❚❚ Pause":"▶ Play";if(on)loop();else cancelAnimationFrame(raf)}
+ function loop(){
+  cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(function fr(){
+   if(!playing||document.hidden||App.active!=="tunnel")return;
+   for(var i=0;i<P.sp;i++)step();
+   measure();draw();readouts();raf=requestAnimationFrame(fr)});
+ }
+ [["iE","E"],["iS","s"],["iV","V0"],["iL","L"],["iG","g"]].forEach(function(p){$(p[0]).addEventListener("input",function(){P[p[1]]=+this.value;reset()})});
+ $("iShape").addEventListener("change",function(){P.shape=this.value;reset()});
+ $("iSp").addEventListener("input",function(){P.sp=+this.value;sync()});
+ $("bPlay").addEventListener("click",function(){setPlay(!playing)});
+ $("bReset").addEventListener("click",function(){reset()});
+ $("bFire").addEventListener("click",function(){initPsi();flashAt=performance.now();readouts();draw();setPlay(true)});
+ function setView(v){view=v;$("vDen").classList.toggle("on",v==="den");$("vRI").classList.toggle("on",v==="ri");$("vDen").setAttribute("aria-pressed",v==="den");$("vRI").setAttribute("aria-pressed",v==="ri");draw()}
+ $("vDen").addEventListener("click",function(){setView("den")});$("vRI").addEventListener("click",function(){setView("ri")});
+ $("vGrid").addEventListener("click",function(){grid=!grid;this.classList.toggle("on",grid);this.setAttribute("aria-pressed",grid);draw()});
+ var PRE=[["Easy tunnel",{E:1,s:5,V0:1.5,L:1.5,g:0,shape:"bar"}],["Hard tunnel",{E:0.5,s:5,V0:3,L:3,g:0,shape:"bar"}],["Wide barrier",{E:1,s:5,V0:1.5,L:8,g:0,shape:"bar"}],["Above barrier",{E:2.5,s:5,V0:1.5,L:3,g:0,shape:"bar"}],["Step potential",{E:2,s:5,V0:1.5,L:1.5,g:0,shape:"step"}]];
+ PRE.forEach(function(p){var b=document.createElement("button");b.className="btn";b.textContent=p[0];b.addEventListener("click",function(){Object.assign(P,p[1]);reset();setPlay(true)});$("presets").appendChild(b)});
+ if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);else window.addEventListener("resize",resize);
+ document.addEventListener("visibilitychange",function(){if(!document.hidden&&playing&&App.active==="tunnel")loop()});
+ App.hooks.tunnel=function(tab){if(tab==="tunnel"){resize();resizeSp();if(playing)loop()}};
+ reset();resize();
+})()}catch(e){console.error("Tunnelling module failed",e);$("mod-tunnel").textContent="Tunnelling module could not start in this browser."}
