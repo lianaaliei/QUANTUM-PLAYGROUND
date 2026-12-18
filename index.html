@@ -690,3 +690,120 @@ try{
 (function(){
 var $=function(id){return document.getElementById(id)},App=window.QP||{active:"states",hooks:{}};
 try{
+ var N=600,pot="well",mode="single",nSel=1,slots=[{n:1,a:1},{n:2,a:1},{n:3,a:0}],playing=false,t=0,sp=.5,raf=0,peakP=0,trace=[],TR=400,fc=0;
+ var X=new Float64Array(N),dxg=0,basis={},re=new Float64Array(N),im=new Float64Array(N),pd=new Float64Array(N),cs=[],mom=[0,0];
+ var cv=$("stCv"),ctx=cv.getContext("2d"),c2=$("stCx"),x2=c2.getContext("2d"),W=0,H=0,W2=0,H2=0,dpr=1;
+ var SUB="₀₁₂₃₄₅₆₇₈";
+ function nMin(){return pot==="well"?1:0}function nMax(){return pot==="well"?8:6}
+ function E(n){return pot==="well"?n*n:n+.5}
+ function Eu(){return pot==="well"?" E₁":" ħω"}
+ function build(){
+  var a=pot==="well"?0:-6,b=pot==="well"?1:6;dxg=(b-a)/(N-1);
+  for(var j=0;j<N;j++)X[j]=a+j*dxg;
+  basis={};
+  for(var n=nMin();n<=nMax();n++){var f=new Float64Array(N),s=0;
+   for(j=0;j<N;j++){var x=X[j];
+    if(pot==="well")f[j]=Math.sin(n*Math.PI*x);
+    else{var h0=1,h1=2*x,h=n===0?h0:h1;for(var k=1;k<n;k++){h=2*x*h1-2*k*h0;h0=h1;h1=h}f[j]=h*Math.exp(-x*x/2)}
+    s+=f[j]*f[j]}
+   s=Math.sqrt(s*dxg);for(j=0;j<N;j++)f[j]/=s;basis[n]=f}
+ }
+ function coeffs(){
+  if(mode==="single")return [{n:nSel,c:1}];
+  var m={},S=0,out=[];slots.forEach(function(s){m[s.n]=(m[s.n]||0)+s.a});
+  for(var n in m)S+=m[n]*m[n];
+  if(S<1e-9)return [{n:slots[0].n,c:1}];
+  for(n in m)if(m[n]>0)out.push({n:+n,c:m[n]/Math.sqrt(S)});
+  return out.sort(function(a,b){return a.n-b.n});
+ }
+ function compute(){
+  cs=coeffs();re.fill(0);im.fill(0);
+  cs.forEach(function(q){var ph=E(q.n)*t,cr=q.c*Math.cos(ph),ci=-q.c*Math.sin(ph),f=basis[q.n];for(var j=0;j<N;j++){re[j]+=cr*f[j];im[j]+=ci*f[j]}});
+  var s=0;for(var j=0;j<N;j++){pd[j]=re[j]*re[j]+im[j]*im[j];s+=pd[j]}s*=dxg;
+  var m=0,m2=0;for(j=0;j<N;j++){pd[j]/=s;var w=pd[j]*dxg;m+=w*X[j];m2+=w*X[j]*X[j]}
+  mom=[m,Math.sqrt(Math.max(0,m2-m*m))];
+ }
+ function label(){var p=pot==="well"?"Infinite well":"Harmonic oscillator";
+  return mode==="single"||cs.length<2?p+", n = "+(cs[0]?cs[0].n:nSel):p+", superposition of n = "+cs.map(function(q){return q.n}).join(", ")+" at t = "+t.toFixed(2)}
+ window.QP_state={get x(){return X},p:function(){compute();return Float64Array.from(pd)},get label(){return label()}};
+
+ function resize(){
+  dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;W2=c2.clientWidth;H2=c2.clientHeight;if(!W)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  c2.width=Math.round(W2*dpr);c2.height=Math.round(H2*dpr);x2.setTransform(dpr,0,0,dpr,0,0);draw();
+ }
+ function drawMain(){
+  var M=12,lad=Math.min(130,Math.max(80,W*.2)),PW=W-lad-2*M,A0=24,A1=Math.round(H*.42),B0=A1+24,B1=H-22,yc=(A0+A1)/2,ha=(A1-A0)/2*.92;
+  var mx=0;for(var j=0;j<N;j++)if(pd[j]>mx)mx=pd[j];peakP=Math.max(peakP*.995,mx);var amp=Math.sqrt(peakP);
+  function px(j){return M+j/(N-1)*PW}function pxX(x){return M+(x-X[0])/(X[N-1]-X[0])*PW}
+  ctx.clearRect(0,0,W,H);ctx.lineWidth=1;ctx.strokeStyle="rgba(255,255,255,.08)";ctx.beginPath();ctx.moveTo(M,yc);ctx.lineTo(M+PW,yc);ctx.moveTo(M,B1);ctx.lineTo(M+PW,B1);ctx.stroke();
+  /* potential */
+  if(pot==="well"){ctx.fillStyle="#2a2a4a";ctx.fillRect(M-4,B0,4,B1-B0);ctx.fillRect(M+PW,B0,4,B1-B0)}
+  else{ctx.setLineDash([4,4]);ctx.strokeStyle="rgba(255,255,255,.3)";ctx.beginPath();var on=false;
+   for(j=0;j<N;j+=3){var v=X[j]*X[j]/2/7.2;if(v>1){on=false;continue}var yy=B1-v*(B1-B0);on?ctx.lineTo(px(j),yy):ctx.moveTo(px(j),yy);on=true}ctx.stroke();ctx.setLineDash([])}
+  /* |Psi|^2 */
+  ctx.beginPath();ctx.moveTo(M,B1);for(j=0;j<N;j++)ctx.lineTo(px(j),B1-pd[j]/peakP*.92*(B1-B0));ctx.lineTo(M+PW,B1);ctx.closePath();
+  ctx.fillStyle="rgba(124,92,255,.25)";ctx.fill();ctx.strokeStyle="#b6a6ff";ctx.lineWidth=1.5;ctx.stroke();
+  /* <x> ± Δx */
+  var mxp=pxX(mom[0]);ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(61,220,151,.8)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mxp,B0);ctx.lineTo(mxp,B1);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="rgba(61,220,151,.5)";ctx.fillRect(pxX(mom[0]-mom[1]),B1-3,pxX(mom[0]+mom[1])-pxX(mom[0]-mom[1]),3);
+  /* psi */
+  function line(arr,col,w){ctx.beginPath();for(var j=0;j<N;j++){var yy=yc-arr[j]/amp*ha;j?ctx.lineTo(px(j),yy):ctx.moveTo(px(j),yy)}ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke()}
+  if(cs.length>1)line(im,"rgba(255,107,214,.6)",1.2);line(re,"#36c5ff",1.8);
+  ctx.font="12px ui-monospace,Menlo,monospace";ctx.fillStyle="#a3a3c2";ctx.textAlign="left";
+  ctx.fillText(cs.length>1?"Re Ψ (blue)  Im Ψ (pink)":"ψₙ(x)",M,16);ctx.fillText("|Ψ|²   ⟨x⟩ ± Δx (green)",M,B0-6);
+  ctx.textAlign="center";var lb=pot==="well"?["0","L/2","L"]:["−6","0","6"];ctx.fillText(lb[0],M+8,H-6);ctx.fillText(lb[1],M+PW/2,H-6);ctx.fillText(lb[2],M+PW-8,H-6);
+  /* ladder */
+  var L0=W-lad,L1=W-M,Em=pot==="well"?70:7.2,w8={};cs.forEach(function(q){w8[q.n]=q.c*q.c});
+  ctx.strokeStyle="rgba(255,255,255,.12)";ctx.beginPath();ctx.moveTo(L0-6,A0);ctx.lineTo(L0-6,B1);ctx.stroke();
+  ctx.fillStyle="#a3a3c2";ctx.textAlign="left";ctx.fillText("Eₙ",L0+4,16);
+  for(var n=nMin();n<=nMax();n++){var y=B1-E(n)/Em*(B1-A0),sel=w8[n]!==undefined;
+   ctx.strokeStyle=sel?"#7c5cff":"rgba(255,255,255,.25)";ctx.lineWidth=sel?2+3*w8[n]:1;ctx.beginPath();ctx.moveTo(L0+26,y);ctx.lineTo(L1,y);ctx.stroke();
+   ctx.fillStyle=sel?"#fff":"#a3a3c2";ctx.fillText(String(n),L0+6,y+4)}
+ }
+ function drawTrace(){
+  if(!W2)return;var M=10,a=X[0],b=X[N-1];x2.clearRect(0,0,W2,H2);
+  function yv(v){return H2-12-(v-a)/(b-a)*(H2-28)}
+  x2.strokeStyle="rgba(255,255,255,.08)";x2.beginPath();x2.moveTo(M,yv((a+b)/2));x2.lineTo(W2-M,yv((a+b)/2));x2.stroke();
+  x2.beginPath();for(var i=0;i<trace.length;i++){var xx=M+i/(TR-1)*(W2-2*M),yy=yv(trace[i]);i?x2.lineTo(xx,yy):x2.moveTo(xx,yy)}
+  x2.strokeStyle="#3ddc97";x2.lineWidth=1.5;x2.stroke();
+  x2.fillStyle="#a3a3c2";x2.font="12px ui-monospace,Menlo,monospace";x2.fillText("⟨x⟩(t) = "+mom[0].toFixed(3),M,14);
+ }
+ function draw(){compute();if(!trace.length)trace.push(mom[0]);if(W)drawMain();drawTrace();$("stT").textContent="t = "+t.toFixed(2)}
+ function data(){
+  var rows=[["Potential",pot==="well"?"Infinite well":"Harmonic osc."]],Em=0;
+  cs.forEach(function(q){Em+=q.c*q.c*E(q.n);rows.push(["E"+SUB[q.n]+(cs.length>1?" ("+(q.c*q.c*100).toFixed(0)+"%)":""),(pot==="well"?q.n*q.n+" E₁":E(q.n).toFixed(1)+" ħω")])});
+  if(cs.length>1)rows.push(["⟨E⟩",Em.toFixed(2)+Eu()]);
+  if(pot==="well")rows.push(["E₁ (ħ=m=L=1)",(Math.PI*Math.PI/2).toFixed(3)]);
+  rows.push(["⟨x⟩",mom[0].toFixed(3)],["Δx",mom[1].toFixed(3)],["t",t.toFixed(2)]);
+  var dl=$("stPd");dl.innerHTML="";rows.forEach(function(r){var a=document.createElement("dt"),b=document.createElement("dd");a.textContent=r[0];b.textContent=r[1];dl.appendChild(a);dl.appendChild(b)});
+ }
+ function text(){
+  var sup=cs.length>1;
+  $("stMode").textContent=sup?"Superposition: |Ψ|² moves":"Stationary state: |ψ|² fixed";$("stMode").className="chip "+(sup?"r":"t");
+  $("stF").textContent=(pot==="well"?"ψₙ(x) = √(2/L) sin(nπx/L),  Eₙ = n²π²ħ²/(2mL²) = n²E₁":"ψₙ(x) ∝ Hₙ(x) e^(−x²/2),  Hₙ₊₁ = 2xHₙ − 2nHₙ₋₁,  Eₙ = (n + ½)ħω")+(sup?"   ·   Ψ(x,t) = Σ cₖ ψₖ(x) e^(−iEₖt/ħ)":"");
+  $("stTip").textContent=sup?"⟨x⟩ swings at the beat frequencies (Eₘ − Eₙ)/ħ. Mix states of opposite parity (one odd, one even n) to make it slosh; same parity leaves ⟨x⟩ fixed.":
+   pot==="well"?"State n has n − 1 nodes inside the well. Energy grows as n², so the ladder rungs spread apart as n rises.":
+   "The rungs are evenly spaced by ħω, and even the ground state keeps ½ħω of zero-point energy. The density leaks past the classical turning points.";
+ }
+ function fillSlots(){
+  for(var k=0;k<3;k++){var s=$("stS"+k);s.innerHTML="";for(var n=nMin();n<=nMax();n++){var o=document.createElement("option");o.value=n;o.textContent="n = "+n+"  (E = "+(pot==="well"?n*n+" E₁":E(n)+" ħω")+")";s.appendChild(o)}s.value=slots[k].n}
+ }
+ function sync(){
+  $("stOn").textContent=nSel;$("stOsp").textContent=sp.toFixed(1)+"×";
+  var S=0;slots.forEach(function(s){S+=s.a*s.a});
+  slots.forEach(function(s,k){var c=S>0?s.a/Math.sqrt(S):0;$("stOa"+k).textContent=c.toFixed(2)+" · "+(c*c*100).toFixed(0)+"%"});
+ }
+ function update(){peakP=0;trace=[];sync();draw();text();data()}
+ $("stPot").addEventListener("change",function(){pot=this.value;build();var b=nMin();
+  slots=[{n:b,a:slots[0].a},{n:b+1,a:slots[1].a},{n:b+2,a:slots[2].a}];
+  var r=$("stN");r.min=b;r.max=nMax();nSel=Math.max(b,Math.min(nMax(),nSel-(pot==="well"?-1:1)));r.value=nSel;t=0;fillSlots();update()});
+ function setMode(m){mode=m;$("stM1").classList.toggle("on",m==="single");$("stM2").classList.toggle("on",m!=="single");
+  $("stM1").setAttribute("aria-pressed",m==="single");$("stM2").setAttribute("aria-pressed",m!=="single");$("stSingle").hidden=m!=="single";$("stSup").hidden=m==="single";update()}
+ $("stM1").addEventListener("click",function(){setMode("single")});$("stM2").addEventListener("click",function(){setMode("sup")});
+ $("stN").addEventListener("input",function(){nSel=+this.value;update()});
+ [0,1,2].forEach(function(k){$("stS"+k).addEventListener("change",function(){slots[k].n=+this.value;update()});$("stA"+k).addEventListener("input",function(){slots[k].a=+this.value;update()})});
+ $("stSp").addEventListener("input",function(){sp=+this.value;sync()});
+ $("stRst").addEventListener("click",function(){t=0;update()});
+ function setPlay(v){playing=v;$("stPlay").textContent=v?"❚❚ Pause":"▶ Play";start()}
+ $("stPlay").addEventListener("click",function(){setPlay(!playing)});
