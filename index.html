@@ -807,3 +807,84 @@ try{
  $("stRst").addEventListener("click",function(){t=0;update()});
  function setPlay(v){playing=v;$("stPlay").textContent=v?"❚❚ Pause":"▶ Play";start()}
  $("stPlay").addEventListener("click",function(){setPlay(!playing)});
+
+ function running(){return App.active==="states"&&!document.hidden}
+ function frame(){raf=0;if(!running()||!playing)return;t+=sp*.02;draw();trace.push(mom[0]);if(trace.length>TR)trace.shift();if(++fc%6===0)data();raf=requestAnimationFrame(frame)}
+ function start(){if(!raf&&playing&&running())raf=requestAnimationFrame(frame);else if(!playing)data()}
+ document.addEventListener("visibilitychange",function(){if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0}else start()});
+ App.hooks=App.hooks||{};
+ App.hooks.states=function(tab){if(tab==="states"){resize();start()}else if(raf){cancelAnimationFrame(raf);raf=0}};
+ if(window.ResizeObserver){new ResizeObserver(function(){if(App.active==="states")resize()}).observe(cv)}else window.addEventListener("resize",resize);
+ build();fillSlots();update();
+ if(App.active==="states"){resize();start()}
+}catch(e){console.error("States module failed",e);var m=$("mod-states");if(m)m.textContent="States module could not start in this browser."}
+})();
+</script>
+<script>
+/* ---------- Measure ---------- */
+(function(){
+var $=function(id){return document.getElementById(id)},App=window.QP||{active:"measure",hooks:{}};
+try{
+ var B=40,X=null,P=null,C=null,dx=0,src="",mu=0,sd=0,n=0,sum=0,sum2=0,bins=new Float64Array(B),last=null,flashT=-1e9,FL=1200,raf=0;
+ var cv=$("meCv"),ctx=cv.getContext("2d"),W=0,H=0,dpr=1;
+ function load(){
+  var s=window.QP_state,x,p;
+  try{if(s&&s.x&&typeof s.p==="function"){x=Float64Array.from(s.x);p=s.p();src=s.label||"State from the States tab"}}catch(e){x=null}
+  if(!x||!p||p.length!==x.length||x.length<2){x=new Float64Array(400);p=new Float64Array(400);
+   for(var j=0;j<400;j++){x[j]=j/399;var v=Math.sin(Math.PI*x[j]);p[j]=2*v*v}src="Infinite well, n = 1 (default)"}
+  var same=P&&P.length===p.length&&X[0]===x[0]&&X[X.length-1]===x[x.length-1];
+  if(same)for(j=0;j<p.length;j++)if(Math.abs(P[j]-p[j])>1e-9){same=false;break}
+  X=x;P=p;dx=(X[X.length-1]-X[0])/(X.length-1);C=new Float64Array(X.length);
+  for(j=1;j<X.length;j++)C[j]=C[j-1]+(P[j-1]+P[j])/2*dx;
+  var T=C[C.length-1]||1,m=0,m2=0;for(j=0;j<X.length;j++){C[j]/=T;P[j]/=T;m+=P[j]*X[j]*dx;m2+=P[j]*X[j]*X[j]*dx}
+  mu=m;sd=Math.sqrt(Math.max(0,m2-m*m));
+  if(!same)reset();
+  $("meSrc").textContent="Sampling from: "+src+". Change it on the States tab.";
+ }
+ function sample(){
+  var u=Math.random(),lo=0,hi=C.length-1;
+  while(hi-lo>1){var mid=(lo+hi)>>1;if(C[mid]<=u)lo=mid;else hi=mid}
+  var d=C[hi]-C[lo];return X[lo]+(d>0?(u-C[lo])/d:.5)*dx;
+ }
+ function measure(k){
+  if(!C)load();
+  var a=X[0],w=X[X.length-1]-a;
+  for(var i=0;i<k;i++){var x=sample();n++;sum+=x;sum2+=x*x;bins[Math.min(B-1,Math.max(0,Math.floor((x-a)/w*B)))]++;last=x}
+  flashT=performance.now();data();start();draw();
+ }
+ function reset(){n=0;sum=0;sum2=0;bins.fill(0);last=null;flashT=-1e9;data();draw()}
+ function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;if(!W)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+ function draw(){
+  if(!W||!X)return;
+  var M=14,T0=26,B1=H-26,PW=W-2*M,a=X[0],w=X[X.length-1]-a,bw=w/B,pm=0,hm=0,j;
+  for(j=0;j<P.length;j++)if(P[j]>pm)pm=P[j];
+  for(j=0;j<B;j++)if(n&&bins[j]/(n*bw)>hm)hm=bins[j]/(n*bw);
+  var ym=Math.max(pm,hm)*1.1||1;function px(x){return M+(x-a)/w*PW}function py(v){return B1-v/ym*(B1-T0)}
+  ctx.clearRect(0,0,W,H);ctx.strokeStyle="rgba(255,255,255,.08)";ctx.lineWidth=1;ctx.beginPath();
+  for(j=0;j<=4;j++){var gy=T0+(B1-T0)*j/4;ctx.moveTo(M,gy);ctx.lineTo(W-M,gy)}ctx.stroke();
+  if(n){ctx.fillStyle="rgba(124,92,255,.45)";ctx.strokeStyle="rgba(182,166,255,.7)";
+   for(j=0;j<B;j++){if(!bins[j])continue;var x0=px(a+j*bw)+.5,x1=px(a+(j+1)*bw)-.5,y=py(bins[j]/(n*bw));ctx.fillRect(x0,y,x1-x0,B1-y);ctx.strokeRect(x0,y,x1-x0,B1-y)}}
+  ctx.beginPath();for(j=0;j<P.length;j++){var yy=py(P[j]);j?ctx.lineTo(px(X[j]),yy):ctx.moveTo(px(X[j]),yy)}
+  ctx.strokeStyle="#36c5ff";ctx.lineWidth=2;ctx.stroke();
+  var mxp=px(mu);ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(61,220,151,.8)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mxp,T0);ctx.lineTo(mxp,B1);ctx.stroke();ctx.setLineDash([]);
+  if(last!==null){var lx=px(last),al=Math.max(0,1-(performance.now()-flashT)/FL);
+   if(al>0){var s=w/90;ctx.beginPath();for(var i=-40;i<=40;i++){var xv=last+i*s/10,v=Math.exp(-(i*i)/200);var X0=px(xv),Y0=B1-v*(B1-T0)*.95;i>-40?ctx.lineTo(X0,Y0):ctx.moveTo(X0,Y0)}
+    ctx.strokeStyle="rgba(255,207,90,"+al+")";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="rgba(255,207,90,"+(al*.9)+")";ctx.font="12px ui-monospace,Menlo,monospace";ctx.textAlign=lx>W-110?"right":"left";ctx.fillText("collapsed here",lx+(lx>W-110?-8:8),T0+12)}
+   ctx.fillStyle="#ffcf5a";ctx.beginPath();ctx.moveTo(lx,B1-9);ctx.lineTo(lx-6,B1);ctx.lineTo(lx+6,B1);ctx.closePath();ctx.fill()}
+  ctx.fillStyle="#a3a3c2";ctx.font="12px ui-monospace,Menlo,monospace";ctx.textAlign="left";ctx.fillText("|Ψ|² (blue)  histogram (purple)  ⟨x⟩ (green)",M,16);
+  ctx.textAlign="center";ctx.fillText(a.toFixed(1),M+12,H-8);ctx.fillText((a+w/2).toFixed(1),M+PW/2,H-8);ctx.fillText((a+w).toFixed(1),W-M-12,H-8);ctx.textAlign="left";
+ }
+ function data(){
+  var sm=n?sum/n:0,ss=n>1?Math.sqrt(Math.max(0,(sum2-n*sm*sm)/(n-1))):0;
+  var rows=[["N",n.toLocaleString()],["Sample mean",n?sm.toFixed(3):"—"],["⟨x⟩ theory",mu.toFixed(3)],["Sample spread",n>1?ss.toFixed(3):"—"],["Δx theory",sd.toFixed(3)],["Error of mean ≈ Δx/√N",n?(sd/Math.sqrt(n)).toFixed(3):"—"]];
+  var dl=$("mePd");dl.innerHTML="";rows.forEach(function(r){var a=document.createElement("dt"),b=document.createElement("dd");a.textContent=r[0];b.textContent=r[1];dl.appendChild(a);dl.appendChild(b)});
+  $("meN").textContent="N = "+n.toLocaleString();$("meLast").textContent="Last: "+(last===null?"—":"x = "+last.toFixed(3));
+  $("meTip").textContent=!n?"Press Measure ×1. Each measurement gives one definite position, chosen at random with probability |Ψ|².":
+   n<100?"Single outcomes look random. Keep measuring fresh copies: the pattern only appears in the statistics.":
+   n<2000?"The histogram is starting to follow |Ψ|². The sample mean wanders around ⟨x⟩ by about Δx/√N.":
+   "With thousands of copies the histogram traces |Ψ|² closely, and the sample spread matches Δx.";
+ }
+ [["me1",1],["me100",100],["me1000",1000]].forEach(function(b){$(b[0]).addEventListener("click",function(){measure(b[1])})});
+ $("meRst").addEventListener("click",reset);
