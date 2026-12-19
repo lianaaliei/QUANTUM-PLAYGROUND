@@ -888,3 +888,102 @@ try{
  }
  [["me1",1],["me100",100],["me1000",1000]].forEach(function(b){$(b[0]).addEventListener("click",function(){measure(b[1])})});
  $("meRst").addEventListener("click",reset);
+ function running(){return App.active==="measure"&&!document.hidden}
+ function frame(){raf=0;if(!running())return;draw();if(performance.now()-flashT<FL)raf=requestAnimationFrame(frame)}
+ function start(){if(!raf&&running())raf=requestAnimationFrame(frame)}
+ document.addEventListener("visibilitychange",function(){if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0}else start()});
+ App.hooks=App.hooks||{};
+ App.hooks.measure=function(tab){if(tab==="measure"){load();resize();start()}else if(raf){cancelAnimationFrame(raf);raf=0}};
+ if(window.ResizeObserver){new ResizeObserver(function(){if(App.active==="measure")resize()}).observe(cv)}else window.addEventListener("resize",resize);
+ load();
+ if(App.active==="measure"){resize();start()}
+}catch(e){console.error("Measure module failed",e);var m=$("mod-measure");if(m)m.textContent="Measure module could not start in this browser."}
+})();
+</script>
+<script>
+/* ---------- Qubit ---------- */
+(function(){
+var $=function(id){return document.getElementById(id)},App=window.QP||{active:"qubit",hooks:{}};
+try{
+ var sec=$("mod-qubit");
+ sec.innerHTML='<div class="lab"><div class="ctrl">'+
+  '<div class="panel"><h2>State</h2>'+
+  '<label class="ctl"><span>θ (polar) <output id="qbTo"></output></span><input type="range" id="qbT" min="0" max="3.14159" step="0.001" value="0"></label>'+
+  '<label class="ctl"><span>φ (phase) <output id="qbPo"></output></span><input type="range" id="qbP" min="0" max="6.28318" step="0.001" value="0"></label>'+
+  '<div class="row"><button class="btn" data-r="0">|0⟩</button><button class="btn" data-r="1">|1⟩</button><button class="btn" data-r="+">|+⟩</button></div></div>'+
+  '<div class="panel"><h2>Gates</h2><div class="row" id="qbG">'+["X","Y","Z","H","S","T"].map(function(g){return '<button class="btn" data-g="'+g+'">'+g+'</button>'}).join("")+'</div></div>'+
+  '<div class="panel"><h2>Measure in Z basis</h2><div class="presets"><button class="btn pri" id="qbM1">Measure ×1</button><button class="btn" id="qbM100">Measure ×100</button><button class="btn" id="qbM1000">Measure ×1000</button><button class="btn" id="qbClr">↺ Clear</button></div>'+
+  '<p style="margin:10px 0 0;font-size:13px;color:var(--dim)">×1 measures this qubit and collapses it. ×100 and ×1000 measure fresh copies and leave it unchanged.</p></div>'+
+  '</div><div class="stage panel">'+
+  '<div class="cv"><canvas id="qbCv" role="img" aria-label="Bloch sphere showing the qubit state as an arrow" style="touch-action:none;cursor:grab"></canvas></div>'+
+  '<div class="chips"><span class="chip n" id="qbN">N = 0</span><span class="chip t" id="qbNote">Drag to rotate · double-tap to reset view</span></div>'+
+  '<div class="cv" style="height:170px;margin-bottom:10px"><canvas id="qbBar" role="img" aria-label="Measured fractions of 0 and 1 against the theoretical probabilities"></canvas></div>'+
+  '<div class="formula">|ψ⟩ = <b>cos(θ/2)|0⟩ + e<sup>iφ</sup> sin(θ/2)|1⟩</b>  ·  P(0) = cos²(θ/2)  ·  P(1) = sin²(θ/2)</div>'+
+  '</div><div class="side"><div class="panel"><h2>Learning tip</h2><p class="tip" id="qbTip"></p></div>'+
+  '<div class="panel"><h2>Physics Data</h2><dl class="data" id="qbPd"></dl></div></div></div>';
+ var PI=Math.PI,s2=Math.SQRT1_2,th=0,ph=0,a=[1,0],b=[0,0],hist=[],c0=0,c1=0,n=0,mp0=1,anim=null,raf=0,DUR=400;
+ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)DUR=1;
+ var YAW=-0.55,PIT=0.32,yaw=YAW,pit=PIT;
+ var cv=$("qbCv"),ctx=cv.getContext("2d"),bc=$("qbBar"),bx=bc.getContext("2d"),W=0,H=0,BW=0,BH=0,dpr=1;
+ var G={X:{m:[[[0,0],[1,0]],[[1,0],[0,0]]],k:[1,0,0],t:PI},Y:{m:[[[0,0],[0,-1]],[[0,1],[0,0]]],k:[0,1,0],t:PI},
+  Z:{m:[[[1,0],[0,0]],[[0,0],[-1,0]]],k:[0,0,1],t:PI},H:{m:[[[s2,0],[s2,0]],[[s2,0],[-s2,0]]],k:[s2,0,s2],t:PI},
+  S:{m:[[[1,0],[0,0]],[[0,0],[0,1]]],k:[0,0,1],t:PI/2},T:{m:[[[1,0],[0,0]],[[0,0],[s2,s2]]],k:[0,0,1],t:PI/4}};
+ function cm(p,q){return[p[0]*q[0]-p[1]*q[1],p[0]*q[1]+p[1]*q[0]]}
+ function setTP(t,p){th=t;ph=p;a=[Math.cos(t/2),0];b=[Math.sin(t/2)*Math.cos(p),Math.sin(t/2)*Math.sin(p)]}
+ function fromPsi(A,B){var ma=Math.hypot(A[0],A[1]),mb=Math.hypot(B[0],B[1]),p=ph;
+  if(ma>1e-9&&mb>1e-9){p=Math.atan2(B[1],B[0])-Math.atan2(A[1],A[0]);p=((p%(2*PI))+2*PI)%(2*PI);if(p>2*PI-1e-6)p=0}
+  setTP(2*Math.atan2(mb,ma),p)}
+ function vec(){return[Math.sin(th)*Math.cos(ph),Math.sin(th)*Math.sin(ph),Math.cos(th)]}
+ function rot(v,k,t){var c=Math.cos(t),s=Math.sin(t),d=k[0]*v[0]+k[1]*v[1]+k[2]*v[2];
+  return[v[0]*c+(k[1]*v[2]-k[2]*v[1])*s+k[0]*d*(1-c),v[1]*c+(k[2]*v[0]-k[0]*v[2])*s+k[1]*d*(1-c),v[2]*c+(k[0]*v[1]-k[1]*v[0])*s+k[2]*d*(1-c)]}
+ function shown(){if(!anim)return vec();var e=Math.min(1,(performance.now()-anim.t0)/DUR);e=e*e*(3-2*e);return rot(anim.v0,anim.k,anim.t*e)}
+ function animate(v0,k,t){anim={v0:v0,k:k,t:t,t0:performance.now()};start()}
+ function sync(){$("qbT").value=th;$("qbP").value=ph;$("qbTo").textContent=(th/PI).toFixed(3)+"π";$("qbPo").textContent=(ph/PI).toFixed(3)+"π"}
+ function push(h){hist.push(h);if(hist.length>10)hist.shift()}
+ function gate(g){var v0=shown(),M=G[g].m,A=cm(M[0][0],a),B=cm(M[1][0],a),A2=cm(M[0][1],b),B2=cm(M[1][1],b);
+  fromPsi([A[0]+A2[0],A[1]+A2[1]],[B[0]+B2[0],B[1]+B2[1]]);push(g);
+  // rotate from what is on screen so a gate pressed mid-animation stays smooth
+  var v1=vec(),k=G[g].k,t=G[g].t,r=rot(v0,k,t);if(Math.hypot(r[0]-v1[0],r[1]-v1[1],r[2]-v1[2])>1e-3)toward(v0,v1);else animate(v0,k,t);
+  $("qbNote").textContent="Applied "+g+": rotation of "+(t/PI===1?"π":"π/"+Math.round(PI/t))+" on the Bloch sphere";data()}
+ function toward(v0,v1){var k=[v0[1]*v1[2]-v0[2]*v1[1],v0[2]*v1[0]-v0[0]*v1[2],v0[0]*v1[1]-v0[1]*v1[0]],l=Math.hypot(k[0],k[1],k[2]),d=Math.max(-1,Math.min(1,v0[0]*v1[0]+v0[1]*v1[1]+v0[2]*v1[2]));
+  if(l<1e-6){k=Math.abs(v0[0])<.9?[1,0,0]:[0,1,0];var kd=k[0]*v0[0]+k[1]*v0[1]+k[2]*v0[2];k=[k[0]-kd*v0[0],k[1]-kd*v0[1],k[2]-kd*v0[2]];l=Math.hypot(k[0],k[1],k[2])}
+  animate(v0,[k[0]/l,k[1]/l,k[2]/l],Math.acos(d))}
+ function measure(k){var p0=a[0]*a[0]+a[1]*a[1],r=0;if(n&&Math.abs(p0-mp0)>1e-9){c0=c1=n=0}mp0=p0;
+  for(var i=0;i<k;i++){r=Math.random()<p0?0:1;r?c1++:c0++;n++}
+  if(k===1){var v0=shown();setTP(r?PI:0,ph);push("M→"+r);toward(v0,vec());sync();
+   $("qbNote").textContent="Measured "+r+": the state collapsed to |"+r+"⟩"}
+  else $("qbNote").textContent=k+" fresh copies measured; the qubit itself is unchanged";
+  data();drawBar()}
+ function proj(v){var c=Math.cos(yaw),s=Math.sin(yaw),x1=v[0]*c-v[1]*s,y1=v[0]*s+v[1]*c,cp=Math.cos(pit),sp=Math.sin(pit),R=Math.min(W,H)*.34;
+  return[W/2+R*y1,H/2-R*(v[2]*cp-x1*sp),x1*cp+v[2]*sp]}
+ function curve(f,col){for(var i=0;i<96;i++){var p=proj(f(i/96*2*PI)),q=proj(f((i+1)/96*2*PI)),fr=p[2]+q[2]>=0;
+  ctx.strokeStyle=col+(fr?".42)":".13)");ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke()}}
+ function draw(){if(!W)return;var R=Math.min(W,H)*.34,o=proj([0,0,0]);ctx.clearRect(0,0,W,H);
+  var g=ctx.createRadialGradient(o[0]-R*.3,o[1]-R*.3,R*.1,o[0],o[1],R);g.addColorStop(0,"rgba(124,92,255,.16)");g.addColorStop(1,"rgba(124,92,255,.03)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(o[0],o[1],R,0,2*PI);ctx.fill();ctx.strokeStyle="rgba(182,166,255,.45)";ctx.lineWidth=1.2;ctx.stroke();ctx.lineWidth=1;
+  curve(function(t){return[Math.cos(t),Math.sin(t),0]},"rgba(54,197,255,");
+  [0,PI/4,PI/2,3*PI/4].forEach(function(m){curve(function(t){return[Math.sin(t)*Math.cos(m),Math.sin(t)*Math.sin(m),Math.cos(t)]},"rgba(182,166,255,")});
+  [.5,-.5].forEach(function(z){var r=Math.sqrt(1-z*z);curve(function(t){return[r*Math.cos(t),r*Math.sin(t),z]},"rgba(182,166,255,")});
+  ctx.font="13px ui-monospace,Menlo,monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+  [[[0,0,1],"|0⟩"],[[0,0,-1],"|1⟩"],[[1,0,0],"|+⟩"],[[-1,0,0],"|−⟩"],[[0,1,0],"|+i⟩"],[[0,-1,0],"|−i⟩"]].forEach(function(ax){
+   var d=ax[0],p=proj([d[0]*1.12,d[1]*1.12,d[2]*1.12]),l=proj([d[0]*1.3,d[1]*1.3,d[2]*1.3]),fr=p[2]>=-.01;
+   ctx.strokeStyle=fr?"rgba(232,232,246,.5)":"rgba(232,232,246,.18)";ctx.setLineDash(fr?[]:[3,4]);ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle=fr?"#e8e8f6":"rgba(163,163,194,.6)";ctx.fillText(ax[1],l[0],l[1])});
+  var v=shown(),t=proj(v),e=proj([v[0],v[1],0]);
+  ctx.strokeStyle="rgba(61,220,151,.55)";ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(e[0],e[1]);ctx.lineTo(t[0],t[1]);ctx.stroke();ctx.setLineDash([]);
+  var dx=t[0]-o[0],dy=t[1]-o[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,hs=Math.min(12,L*.4);
+  ctx.strokeStyle="#ffcf5a";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(t[0]-ux*hs*.6,t[1]-uy*hs*.6);ctx.stroke();ctx.lineWidth=1;
+  ctx.fillStyle="#ffcf5a";ctx.beginPath();ctx.moveTo(t[0],t[1]);ctx.lineTo(t[0]-ux*hs-uy*hs*.45,t[1]-uy*hs+ux*hs*.45);ctx.lineTo(t[0]-ux*hs+uy*hs*.45,t[1]-uy*hs-ux*hs*.45);ctx.closePath();ctx.fill();
+  var gl=ctx.createRadialGradient(t[0],t[1],0,t[0],t[1],22);gl.addColorStop(0,"rgba(255,207,90,.85)");gl.addColorStop(.3,"rgba(255,207,90,.3)");gl.addColorStop(1,"rgba(255,207,90,0)");
+  ctx.fillStyle=gl;ctx.beginPath();ctx.arc(t[0],t[1],22,0,2*PI);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(t[0],t[1],3,0,2*PI);ctx.fill();
+  ctx.fillStyle="#e8e8f6";ctx.beginPath();ctx.arc(o[0],o[1],2.5,0,2*PI);ctx.fill();
+  ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.fillStyle="#a3a3c2";ctx.font="12px ui-monospace,Menlo,monospace";ctx.fillText("state (gold)  projection (green)",12,18)}
+ function drawBar(){if(!BW)return;var T=24,B1=BH-24,ym=1;bx.clearRect(0,0,BW,BH);bx.font="12px ui-monospace,Menlo,monospace";
+  bx.strokeStyle="rgba(255,255,255,.08)";bx.beginPath();for(var j=0;j<=4;j++){var gy=T+(B1-T)*j/4;bx.moveTo(10,gy);bx.lineTo(BW-10,gy)}bx.stroke();
+  [[c0,mp0,"|0⟩"],[c1,1-mp0,"|1⟩"]].forEach(function(d,i){var cx=BW*(i?.7:.3),bw=Math.min(46,BW*.1),f=n?d[0]/n:0;
+   function bar(x,v,fill,stroke,txt){var y=B1-v/ym*(B1-T);bx.fillStyle=fill;bx.fillRect(x,y,bw,B1-y);bx.strokeStyle=stroke;bx.strokeRect(x+.5,y+.5,bw-1,B1-y-1);
+    bx.fillStyle="#e8e8f6";bx.textAlign="center";bx.fillText(txt,x+bw/2,y-6)}
+   bar(cx-bw-3,f,"rgba(124,92,255,.5)","rgba(182,166,255,.8)",n?d[0]+"":"—");bar(cx+3,d[1],"rgba(54,197,255,.25)","#36c5ff",d[1].toFixed(3));
+   bx.fillStyle="#a3a3c2";bx.textAlign="center";bx.fillText(d[2],cx,BH-8)});
+  bx.textAlign="left";bx.fillStyle="#a3a3c2";bx.fillText("counts (purple)  theory P (blue)",10,14)}
+ function cf(c){function z(x){return Math.abs(x)<5e-4?0:x}return z(c[0]).toFixed(3)+(z(c[1])<0?" − ":" + ")+Math.abs(z(c[1])).toFixed(3)+"i"}
