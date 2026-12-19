@@ -987,3 +987,102 @@ try{
    bx.fillStyle="#a3a3c2";bx.textAlign="center";bx.fillText(d[2],cx,BH-8)});
   bx.textAlign="left";bx.fillStyle="#a3a3c2";bx.fillText("counts (purple)  theory P (blue)",10,14)}
  function cf(c){function z(x){return Math.abs(x)<5e-4?0:x}return z(c[0]).toFixed(3)+(z(c[1])<0?" − ":" + ")+Math.abs(z(c[1])).toFixed(3)+"i"}
+ function data(){var p0=a[0]*a[0]+a[1]*a[1],v=vec();
+  var rows=[["α",cf(a)],["β",cf(b)],["P(0)",p0.toFixed(3)],["P(1)",(1-p0).toFixed(3)],["θ",th.toFixed(3)+" ("+(th/PI).toFixed(3)+"π)"],["φ",ph.toFixed(3)+" ("+(ph/PI).toFixed(3)+"π)"],
+   ["Bloch (x,y,z)",v.map(function(x){return(Math.abs(x)<5e-4?0:x).toFixed(2)}).join(", ")],["Counts 0 / 1",n?c0+" / "+c1:"—"],["History",hist.length?hist.join(" "):"—"]];
+  var dl=$("qbPd");dl.innerHTML="";rows.forEach(function(r){var x=document.createElement("dt"),y=document.createElement("dd");x.textContent=r[0];y.textContent=r[1];dl.appendChild(x);dl.appendChild(y)});
+  $("qbN").textContent="N = "+n.toLocaleString();
+  $("qbTip").textContent=p0>.999?"The arrow points at |0⟩: measuring always gives 0. Try H to make an equal superposition.":
+   p0<.001?"The arrow points at |1⟩: measuring always gives 1. X flips it back to |0⟩.":
+   Math.abs(p0-.5)<.01?"On the equator P(0) = P(1) = ½. φ changes the phase only: Z, S and T spin the arrow around the vertical axis without changing the odds.":
+   "The height of the arrow sets the odds: P(0) = cos²(θ/2). Measure ×1000 and compare the bars."}
+ function reset(r){anim=null;r==="+"?setTP(PI/2,0):setTP(r==="1"?PI:0,0);hist=[];c0=c1=n=0;mp0=a[0]*a[0];sync();data();draw();drawBar();
+  $("qbNote").textContent="Reset to |"+r+"⟩"}
+ $("qbT").addEventListener("input",function(){anim=null;setTP(+this.value,ph);sync();data();draw()});
+ $("qbP").addEventListener("input",function(){anim=null;setTP(th,+this.value);sync();data();draw()});
+ sec.querySelectorAll("[data-r]").forEach(function(btn){btn.addEventListener("click",function(){reset(btn.dataset.r)})});
+ sec.querySelectorAll("[data-g]").forEach(function(btn){btn.addEventListener("click",function(){gate(btn.dataset.g)})});
+ [["qbM1",1],["qbM100",100],["qbM1000",1000]].forEach(function(q){$(q[0]).addEventListener("click",function(){measure(q[1])})});
+ $("qbClr").addEventListener("click",function(){c0=c1=n=0;data();drawBar()});
+ var drag=null,lastUp=0,lx=0,ly=0;
+ cv.addEventListener("pointerdown",function(e){drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"});
+ cv.addEventListener("pointermove",function(e){if(!drag)return;yaw+=(e.clientX-drag.x)*.01;pit=Math.max(-1.4,Math.min(1.4,pit+(e.clientY-drag.y)*.01));drag.x=e.clientX;drag.y=e.clientY;if(!anim)draw()});
+ function up(e){if(!drag)return;var tap=Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<8,now=performance.now();
+  if(tap&&now-lastUp<320&&Math.hypot(e.clientX-lx,e.clientY-ly)<30){yaw=YAW;pit=PIT;lastUp=0;draw()}else if(tap){lastUp=now;lx=e.clientX;ly=e.clientY}
+  drag=null;cv.style.cursor="grab"}
+ cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",function(){drag=null;cv.style.cursor="grab"});
+ function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;BW=bc.clientWidth;BH=bc.clientHeight;if(!W)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  bc.width=Math.round(BW*dpr);bc.height=Math.round(BH*dpr);bx.setTransform(dpr,0,0,dpr,0,0);draw();drawBar()}
+ function running(){return App.active==="qubit"&&!document.hidden}
+ function frame(){raf=0;if(!running())return;draw();if(anim&&performance.now()-anim.t0>=DUR){anim=null;sync();draw()}if(anim)raf=requestAnimationFrame(frame)}
+ function start(){if(!raf&&running())raf=requestAnimationFrame(frame)}
+ document.addEventListener("visibilitychange",function(){if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0}else if(anim)start()});
+ App.hooks=App.hooks||{};
+ App.hooks.qubit=function(tab){if(tab==="qubit"){resize();if(anim)start()}else if(raf){cancelAnimationFrame(raf);raf=0}};
+ if(window.ResizeObserver){var ro=new ResizeObserver(function(){if(App.active==="qubit")resize()});ro.observe(cv);ro.observe(bc)}else window.addEventListener("resize",resize);
+ setTP(0,0);sync();data();
+ if(App.active==="qubit")resize();
+}catch(e){console.error("Qubit module failed",e);var m=$("mod-qubit");if(m)m.textContent="Qubit module could not start in this browser."}
+})();
+</script>
+<script>
+/* ---------- Background particles ---------- */
+(function(){
+ try{
+ var cv=document.getElementById("bgfx"),c=cv.getContext("2d"),W=0,H=0,ps=[],raf=0,mq=window.matchMedia?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
+ var N=window.innerWidth<600?40:60,LINK=110;
+ function size(){var d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);if(mq.matches)frame()}
+ for(var i=0;i<N;i++)ps.push({x:Math.random(),y:Math.random(),vx:(Math.random()-.5)*.00018,vy:(Math.random()-.5)*.00018,r:Math.random()*1.4+.4,h:[262,196,318][i%3],p:Math.random()*6.3});
+ function frame(){
+  c.clearRect(0,0,W,H);
+  for(var i=0;i<N;i++){var a=ps[i];
+   if(!mq.matches){a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>1)a.vx*=-1;if(a.y<0||a.y>1)a.vy*=-1;a.p+=.02}
+   a.X=a.x*W;a.Y=a.y*H}
+  c.lineWidth=.6;
+  for(i=0;i<N;i++)for(var j=i+1;j<N;j++){var dx=ps[i].X-ps[j].X,dy=ps[i].Y-ps[j].Y,d2=dx*dx+dy*dy;
+   if(d2<LINK*LINK){c.strokeStyle="rgba(140,120,255,"+(0.13*(1-Math.sqrt(d2)/LINK))+")";c.beginPath();c.moveTo(ps[i].X,ps[i].Y);c.lineTo(ps[j].X,ps[j].Y);c.stroke()}}
+  for(i=0;i<N;i++){var b=ps[i];c.fillStyle="hsla("+b.h+",90%,75%,"+(0.35+0.25*Math.sin(b.p))+")";c.beginPath();c.arc(b.X,b.Y,b.r,0,7);c.fill()}
+ }
+ function loop(){frame();raf=requestAnimationFrame(loop)}
+ function run(){cancelAnimationFrame(raf);raf=0;if(document.hidden)return;if(mq.matches)frame();else loop()}
+ window.addEventListener("resize",size);
+ document.addEventListener("visibilitychange",run);
+ if(mq.addEventListener)mq.addEventListener("change",run);
+ size();run();
+ }catch(e){console.error("Background failed",e)}
+})();
+
+/* ---------- Physics Data count tween ---------- */
+(function(){
+ try{
+ if(!window.MutationObserver)return;
+ var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;if(reduce)return;
+ var st={},raf=0,DUR=280,RX=/^(.*?)(-?\d+(?:\.\d+)?)(.*)$/;
+ function parse(s){var m=RX.exec(s);if(!m||/\d/.test(m[1]))return null;var dp=(m[2].split(".")[1]||"").length;return {pre:m[1],v:+m[2],dp:dp,suf:m[3]}}
+ function fmt(o,v){return o.pre+v.toFixed(o.dp)+o.suf}
+ function tick(){
+  raf=0;var now=performance.now(),more=false;
+  for(var k in st){var s=st[k];if(!s.run)continue;
+   var u=Math.min(1,(now-s.t0)/DUR),e=1-Math.pow(1-u,3);s.cur=s.from+(s.to-s.from)*e;
+   if(s.el&&s.el.isConnected){s.el.textContent=fmt(s.o,s.cur);s.el.classList.toggle("tw",u<1)}
+   if(u<1)more=true;else s.run=false}
+  if(more)raf=requestAnimationFrame(tick);
+ }
+ function scan(dl){
+  var dts=dl.querySelectorAll("dt"),now=performance.now(),go=false;
+  dts.forEach(function(dt){var dd=dt.nextElementSibling;if(!dd||dd.tagName!=="DD")return;
+   var key=dl.id+"|"+dt.textContent,o=parse(dd.textContent),s=st[key];
+   if(!o){delete st[key];return}
+   if(!s||s.o.dp!==o.dp||s.o.pre!==o.pre||s.o.suf!==o.suf){st[key]={o:o,from:o.v,to:o.v,cur:o.v,el:dd,run:false};return}
+   s.o=o;s.el=dd;
+   if(o.v!==s.to){s.from=s.run?s.cur:s.to;s.to=o.v;s.t0=now;s.run=true}
+   if(s.run){dd.textContent=fmt(o,s.cur);dd.classList.add("tw");go=true}
+  });
+  if(go&&!raf)raf=requestAnimationFrame(tick);
+ }
+ var mo=new MutationObserver(function(list){var seen=[];list.forEach(function(m){if(seen.indexOf(m.target)<0){seen.push(m.target);scan(m.target)}})});
+ document.querySelectorAll("dl.data").forEach(function(dl){mo.observe(dl,{childList:true});scan(dl)});
+ }catch(e){console.error("Tween failed",e)}
+})();
+</script>
