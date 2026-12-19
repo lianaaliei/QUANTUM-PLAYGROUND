@@ -1086,3 +1086,101 @@ try{
  }catch(e){console.error("Tween failed",e)}
 })();
 </script>
+<script>
+/* ---------- Entangle (Bell / CHSH) ---------- */
+(function(){
+var $=function(id){return document.getElementById(id)},App=window.QP||{active:"entangle",hooks:{}};
+try{
+ var sec=$("mod-entangle");
+ function sl(id,lab,v){return '<label class="ctl"><span>'+lab+' <output id="'+id+'o"></output></span><input type="range" id="'+id+'" min="0" max="180" step="0.5" value="'+v+'"></label>'}
+ sec.innerHTML='<div class="lab"><div class="ctrl">'+
+  '<div class="panel"><h2>Source</h2><div class="presets"><button class="btn on" id="enQ" aria-pressed="true">Quantum |Φ+⟩</button><button class="btn" id="enC" aria-pressed="false">Classical λ</button></div>'+
+  '<p style="margin:10px 0 0;font-size:13px;color:var(--dim)">Classical: each pair carries a hidden angle λ; outcome = sign(cos 2(angle − λ)).</p></div>'+
+  '<div class="panel"><h2>Detector angles</h2>'+sl("enA","Alice a",0)+sl("enA2","Alice a′",45)+sl("enB","Bob b",22.5)+sl("enB2","Bob b′",67.5)+'<button class="btn" id="enOpt" style="width:100%">Optimal angles</button></div>'+
+  '<div class="panel"><h2>Run</h2><label class="ctl"><span>Speed (pairs/frame) <output id="enSpo"></output></span><input type="range" id="enSp" min="1" max="500" step="1" value="20"></label>'+
+  '<div class="presets"><button class="btn pri" id="enPlay">❚❚ Pause</button><button class="btn" id="enFire">Fire ×1000</button><button class="btn" id="enRst" style="grid-column:span 2">↺ Reset</button></div></div>'+
+  '</div><div class="stage panel">'+
+  '<div class="cv"><canvas id="enCv" role="img" aria-label="A central source sends particle pairs to Alice on the left and Bob on the right; detectors flash cyan for +1 and pink for −1"></canvas></div>'+
+  '<div class="chips"><span class="chip n" id="enN">Pairs = 0</span><span class="chip n" id="enBadge">Collecting data…</span></div>'+
+  '<div class="cv" style="height:84px;margin-bottom:10px"><canvas id="enG" role="img" aria-label="Gauge of the CHSH value S from 0 to 4, with the classical limit at 2 and the Tsirelson bound at 2.828"></canvas></div>'+
+  '<div class="formula">S = <b>|E(a,b) − E(a,b′) + E(a′,b) + E(a′,b′)|</b>  ·  classical ≤ 2  ·  quantum ≤ 2√2 ≈ 2.828  ·  |Φ+⟩: P(same) = cos²(x − y)</div>'+
+  '</div><div class="side"><div class="panel"><h2>Learning tip</h2><p class="tip">No local hidden-variable theory can push S above 2, yet entangled pairs reach 2√2. Experiments showing this won Aspect, Clauser and Zeilinger the 2022 Nobel Prize in Physics.</p></div>'+
+  '<div class="panel"><h2>Physics Data</h2><dl class="data" id="enPd"></dl><p style="margin:10px 0 0;font-size:12px;color:var(--dim)">E = mean of A×B for each setting pair. Error = √Σ(1 − E²)/n.</p></div></div></div>';
+ var R=Math.PI/180,ids=["enA","enA2","enB","enB2"],ang=[0,45,22.5,67.5],quantum=true,playing=true,speed=20,
+  n=[0,0,0,0],sm=[0,0,0,0],tot=0,parts=[],fl=[{c:1,t:0},{c:1,t:0}],set=[0,0],raf=0,W=0,H=0,GW=0,GH=0,dpr=1,fc=0;
+ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)playing=false;
+ var cv=$("enCv"),ctx=cv.getContext("2d"),gc=$("enG"),gx=gc.getContext("2d"),pd=$("enPd"),dd={};
+ ["Pairs","E(a,b)","E(a,b′)","E(a′,b)","E(a′,b′)","S","Mode"].forEach(function(k){var t=document.createElement("dt"),d=document.createElement("dd");t.textContent=k;pd.appendChild(t);pd.appendChild(d);dd[k]=d});
+ function pair(){
+  var i=Math.random()<.5?0:1,j=Math.random()<.5?0:1,x=ang[i]*R,y=ang[2+j]*R,A,B;
+  if(quantum){A=Math.random()<.5?1:-1;var c=Math.cos(x-y);B=Math.random()<c*c?A:-A}
+  else{var l=Math.random()*Math.PI;A=Math.cos(2*(x-l))>=0?1:-1;B=Math.cos(2*(y-l))>=0?1:-1}
+  var k=i*2+j;n[k]++;sm[k]+=A*B;tot++;return {i:i,j:j,A:A,B:B}}
+ function fire(m){for(var q=0;q<m;q++){var p=pair();if(q<2&&parts.length<90)parts.push({p:p,t:0})}}
+ function stats(){var E=[],v=0;for(var k=0;k<4;k++){var e=n[k]?sm[k]/n[k]:0;E.push(e);v+=n[k]?Math.max(1-e*e,1/n[k])/n[k]:1}
+  return {E:E,S:Math.abs(E[0]-E[1]+E[2]+E[3]),err:Math.sqrt(v)}}
+ function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#07071a";ctx.fillRect(0,0,W,H);
+  var cx=W/2,cy=H/2,ax=Math.max(56,W*.12),bx=W-ax,span=cx-ax;
+  ctx.strokeStyle="rgba(255,255,255,.08)";ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(ax,cy);ctx.lineTo(bx,cy);ctx.stroke();ctx.setLineDash([]);
+  for(var q=0;q<parts.length;q++){var o=parts[q].t*span;
+   ctx.strokeStyle="rgba(182,166,255,.12)";ctx.beginPath();ctx.moveTo(cx-o,cy);ctx.lineTo(cx+o,cy);ctx.stroke();
+   ctx.fillStyle="#b6a6ff";ctx.beginPath();ctx.arc(cx-o,cy,3,0,7);ctx.arc(cx+o,cy,3,0,7);ctx.fill()}
+  var g=ctx.createRadialGradient(cx,cy,0,cx,cy,26);g.addColorStop(0,"#fff");g.addColorStop(.3,"#7c5cff");g.addColorStop(1,"rgba(124,92,255,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,26,0,7);ctx.fill();
+  ctx.font="12px system-ui,sans-serif";ctx.textAlign="center";ctx.fillStyle="#a3a3c2";ctx.fillText("Source",cx,cy+42);
+  for(var d=0;d<2;d++){var x=d?bx:ax,f=fl[d],s=d*2+set[d],th=-ang[s]*R;
+   if(f.t>.02){ctx.fillStyle=(f.c>0?"rgba(61,224,255,":"rgba(255,93,200,")+(f.t*.85)+")";ctx.beginPath();ctx.arc(x,cy,30,0,7);ctx.fill()}
+   ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,cy,30,0,7);ctx.stroke();
+   ctx.strokeStyle="#e8e8f6";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x-24*Math.cos(th),cy-24*Math.sin(th));ctx.lineTo(x+24*Math.cos(th),cy+24*Math.sin(th));ctx.stroke();ctx.lineWidth=1;
+   ctx.fillStyle="#e8e8f6";ctx.fillText(d?"Bob":"Alice",x,cy-44);
+   ctx.fillStyle="#a3a3c2";ctx.fillText((d?(set[1]?"b′":"b"):(set[0]?"a′":"a"))+" = "+ang[s]+"°",x,cy+48);
+   if(f.t>.02){ctx.fillStyle=f.c>0?"#3de0ff":"#ff5dc8";ctx.fillText(f.c>0?"+1":"−1",x,cy+64)}
+   f.t*=.88}}
+ function gauge(st){
+  gx.setTransform(dpr,0,0,dpr,0,0);gx.fillStyle="#07071a";gx.fillRect(0,0,GW,GH);
+  var p=16,w=GW-2*p,y=30,X=function(v){return p+w*Math.max(0,Math.min(4,v))/4};
+  gx.fillStyle="#1c1c3e";gx.fillRect(p,y,w,14);
+  if(tot){gx.fillStyle=st.S>2?"#3ddc97":"#7c5cff";gx.fillRect(p,y,X(st.S)-p,14);
+   gx.strokeStyle="#fff";gx.beginPath();gx.moveTo(X(st.S-st.err),y+7);gx.lineTo(X(st.S+st.err),y+7);gx.moveTo(X(st.S-st.err),y+3);gx.lineTo(X(st.S-st.err),y+11);gx.moveTo(X(st.S+st.err),y+3);gx.lineTo(X(st.S+st.err),y+11);gx.stroke()}
+  gx.font="12px system-ui,sans-serif";gx.textAlign="center";
+  [[2,"#ff5d73","Classical 2"],[2*Math.SQRT2,"#ffd166","Tsirelson 2.83"]].forEach(function(l,i){gx.strokeStyle=l[1];gx.lineWidth=2;gx.beginPath();gx.moveTo(X(l[0]),y-6);gx.lineTo(X(l[0]),y+20);gx.stroke();gx.lineWidth=1;gx.fillStyle=l[1];gx.textAlign=i?"left":"right";gx.fillText(l[2],X(l[0])+(i?4:-4),y-10)});
+  gx.textAlign="center";gx.fillStyle="#a3a3c2";for(var t=0;t<=4;t++)gx.fillText(t,X(t),y+34)}
+ function ui(st){
+  $("enN").textContent="Pairs = "+tot.toLocaleString();
+  var v=tot>=200&&st.S-2>3*st.err,b=$("enBadge");b.className="chip "+(v?"t":tot>=200&&st.S<=2?"r":"n");
+  b.textContent=v?"Bell inequality violated!":tot<200?"Collecting data…":"No violation (S ≤ 2 within error)";
+  dd.Pairs.textContent=tot.toLocaleString();
+  ["E(a,b)","E(a,b′)","E(a′,b)","E(a′,b′)"].forEach(function(k,i){dd[k].textContent=n[i]?(st.E[i]>=0?"+":"")+st.E[i].toFixed(3):"—"});
+  dd.S.textContent=tot?st.S.toFixed(3)+" ± "+st.err.toFixed(3):"—";dd.Mode.textContent=quantum?"Quantum |Φ+⟩":"Classical λ"}
+ function render(){var st=stats();draw();gauge(st);ui(st)}
+ function frame(){raf=0;if(playing)fire(speed);
+  for(var q=parts.length-1;q>=0;q--){parts[q].t+=.025;if(parts[q].t>=1){var p=parts[q].p;fl[0]={c:p.A,t:1};fl[1]={c:p.B,t:1};set=[p.i,p.j];parts.splice(q,1)}}
+  var st=stats();draw();gauge(st);if(fc++%4===0||!playing)ui(st);
+  if((playing||parts.length||fl[0].t>.02)&&App.active==="entangle"&&!document.hidden)raf=requestAnimationFrame(frame)}
+ function start(){if(!raf&&App.active==="entangle")raf=requestAnimationFrame(frame)}
+ function reset(){n=[0,0,0,0];sm=[0,0,0,0];tot=0;parts=[];render();start()}
+ function resize(){dpr=Math.min(window.devicePixelRatio||1,2);var r=cv.getBoundingClientRect(),g=gc.getBoundingClientRect();
+  W=r.width;H=r.height;GW=g.width;GH=g.height;if(!W||!GW)return;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);gc.width=Math.round(GW*dpr);gc.height=Math.round(GH*dpr);render()}
+ function out(){ids.forEach(function(id,i){$(id+"o").textContent=ang[i]+"°"});$("enSpo").textContent=speed}
+ ids.forEach(function(id,i){$(id).addEventListener("input",function(){ang[i]=+this.value;out();reset()})});
+ $("enOpt").addEventListener("click",function(){[0,45,22.5,67.5].forEach(function(v,i){ang[i]=v;$(ids[i]).value=v});out();reset()});
+ function mode(q){quantum=q;$("enQ").classList.toggle("on",q);$("enC").classList.toggle("on",!q);$("enQ").setAttribute("aria-pressed",q);$("enC").setAttribute("aria-pressed",!q);reset()}
+ $("enQ").addEventListener("click",function(){mode(true)});$("enC").addEventListener("click",function(){mode(false)});
+ function playLbl(){$("enPlay").textContent=playing?"❚❚ Pause":"▶ Play"}
+ $("enPlay").addEventListener("click",function(){playing=!playing;playLbl();start()});
+ $("enSp").addEventListener("input",function(){speed=+this.value;out()});
+ $("enFire").addEventListener("click",function(){fire(1000);render();start()});
+ $("enRst").addEventListener("click",reset);
+ document.addEventListener("visibilitychange",function(){if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0}else start()});
+ App.hooks=App.hooks||{};
+ App.hooks.entangle=function(tab){if(tab==="entangle"){resize();start()}else if(raf){cancelAnimationFrame(raf);raf=0}};
+ if(window.ResizeObserver){var ro=new ResizeObserver(function(){if(App.active==="entangle")resize()});ro.observe(cv);ro.observe(gc)}else window.addEventListener("resize",resize);
+ out();playLbl();
+ if(App.active==="entangle"){resize();start()}
+}catch(e){console.error("Entangle module failed",e);var m=$("mod-entangle");if(m)m.textContent="Entangle module could not start in this browser."}
+})();
+</script>
+</body>
+</html>
