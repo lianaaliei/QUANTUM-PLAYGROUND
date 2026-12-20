@@ -53,3 +53,58 @@ A live **CHSH** experiment: a source sends particle pairs to Alice and Bob.
 
 ### 7. Learn
 Fourteen concept cards, from the wave function and the Schrödinger equation to entanglement, Bell's theorem and the CHSH inequality, with summaries loaded live from Wikipedia and built-in notes as a fallback.
+
+---
+
+## ✨ Features
+
+- **Real physics, computed live:** numerical solvers and exact formulas, with a Physics Data panel for every module
+- **Learning tips** that explain what you are seeing
+- **Touch and mouse friendly**, on phones, tablets and desktops
+- **Respects reduced motion** settings
+- **Private:** no accounts, no tracking, no cookies
+- **Single file:** the whole app lives in `index.html`
+
+Units: ħ = m = 1 in Tunnelling; well energies in E₁ = π²ħ²/2mL²; oscillator energies in ħω.
+
+---
+
+## 🚀 Run it locally
+
+No build step and no dependencies. Double-click `index.html`, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+---
+
+## 🌐 Deploy for free
+
+The app is fully static, so any static host works.
+
+**GitHub Pages**
+1. Create a public repository and upload `index.html`.
+2. Go to **Settings → Pages**, choose *Deploy from a branch*, branch `main`, folder `/ (root)`.
+3. The site goes live at `https://<username>.github.io/<repo-name>/`.
+
+**Netlify or Cloudflare Pages:** drag and drop the folder, no settings needed.
+
+---
+
+## 🗂 Project structure
+
+```
+index.html    the whole app: layout, styles and all seven modules
+```
+
+**Tech stack:** HTML, CSS and vanilla JavaScript · Canvas 2D. No frameworks and no external libraries.
+
+---
+
+## 📚 Sources
+
+- Concept notes: [Wikipedia](https://www.wikipedia.org) (CC BY-SA)
+
+> ⚠️ Simulations use simplified one-dimensional models for learning.
