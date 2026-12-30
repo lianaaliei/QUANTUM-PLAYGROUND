@@ -1,4 +1,4 @@
-# ⚛️ Quantum Playground
+# Quantum Playground
 
 **Interactive Quantum Physics Virtual Lab.**
 
@@ -8,7 +8,7 @@ Fire wave packets at barriers, build interference patterns one particle at a tim
 
 ---
 
-## 🧪 Modules
+## Modules
 
 ### 1. Tunnelling
 A Gaussian wave packet meets a potential barrier, solved in real time with the **Crank–Nicolson** method.
@@ -56,7 +56,7 @@ Fourteen concept cards, from the wave function and the Schrödinger equation to 
 
 ---
 
-## ✨ Features
+## Features
 
 - **Real physics, computed live:** numerical solvers and exact formulas, with a Physics Data panel for every module
 - **Learning tips** that explain what you are seeing
@@ -69,7 +69,7 @@ Units: ħ = m = 1 in Tunnelling; well energies in E₁ = π²ħ²/2mL²; oscilla
 
 ---
 
-## 🚀 Run it locally
+## Run it locally
 
 No build step and no dependencies. Double-click `index.html`, or serve the folder:
 
@@ -80,7 +80,7 @@ python3 -m http.server 8000
 
 ---
 
-## 🌐 Deploy for free
+## Deploy for free
 
 The app is fully static, so any static host works.
 
@@ -93,7 +93,7 @@ The app is fully static, so any static host works.
 
 ---
 
-## 🗂 Project structure
+## Project structure
 
 ```
 index.html    the whole app: layout, styles and all seven modules
@@ -103,7 +103,7 @@ index.html    the whole app: layout, styles and all seven modules
 
 ---
 
-## 📚 Sources
+## Sources
 
 - Concept notes: [Wikipedia](https://www.wikipedia.org) (CC BY-SA)
 
